@@ -2,10 +2,9 @@
  * written to an archive file, and what was decided kept for the next compaction. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Drex } from './drex.ts';
 import type { Message } from './messages.ts';
-import { MAX_REQUEST_TOKENS, drexTokens } from './drex.ts';
 import { prune, type Pruned } from './prune.ts';
 import { candidates, shown } from './recall.ts';
 import { readSession } from './session.ts';
@@ -30,11 +29,16 @@ export interface Compacted {
 export const home = (): string => process.env.DREX_COMPACT_HOME || join(homedir(), '.drex-compact');
 export const archivePath = (session: string): string => join(home(), 'archives', `${session.replace(/[^\w.-]/g, '_')}.txt`);
 
+/** A file under `home()`, for its owner only: a session can hold secrets, and this is a second copy of it. */
+export function keep(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  writeFileSync(path, text, { mode: 0o600 });
+}
+
 /** The whole session, uncut, as the file the notes point into; returns its path. */
 export function writeArchive(session: string, messages: Message[]): string {
   const path = archivePath(session);
-  mkdirSync(join(home(), 'archives'), { recursive: true });
-  writeFileSync(path, readSession(messages, CHUNK).archive + '\n');
+  keep(path, readSession(messages, CHUNK).archive + '\n');
   return path;
 }
 
@@ -43,19 +47,27 @@ export function drexFromEnv(agent: string): Drex | undefined {
   return apiKey ? new Drex({ apiKey, baseUrl: process.env.DREX_BASE_URL, agent, attempts: 3 }) : undefined;
 }
 
-/** For a host that writes its own summary and takes only a short note beside it: the pieces of the session Drex
- * would keep word for word, the most needed first, as far as `chars` go. A session too long for one Drex request is
- * judged from `since` on, the part the host is about to summarise. */
+/** For a host that writes its own summary and takes only a short note beside it: the pieces Drex would keep word for
+ * word out of what the host is about to summarise (the session from `since` on), the most needed first, as far as
+ * `chars` (counted in bytes) go. */
 export async function evidence(messages: Message[], drex: Drex, o: { chars: number; since?: number }): Promise<{ text: string; pieces: number; stats: Pruned['stats'] }> {
-  const fits = drexTokens(readSession(messages, CHUNK).archive.length) < MAX_REQUEST_TOKENS * 0.6;
-  const read = fits ? messages : messages.slice(o.since ?? 0);
+  const part = messages.slice(o.since ?? 0);
   // A budget nothing reaches: every piece is judged and none is cut, and only the judgements are used.
-  const r = await prune(read, drex, { budget: Number.MAX_SAFE_INTEGER / 4, chunkChars: CHUNK, tailShare: 0 });
-  const ranked = candidates(readSession(read, CHUNK), CHUNK, '').pieces.filter((p) => r.decisions[p.id]).sort((a, b) => r.decisions[b.id].needed - r.decisions[a.id].needed);
-  const picked: typeof ranked = [];
+  const r = await prune(part, drex, { budget: Number.MAX_SAFE_INTEGER / 4, chunkChars: CHUNK, tailShare: 0 });
+  const judged = candidates(readSession(part, CHUNK), CHUNK, '').pieces;
+  // The same pieces under the ids and line numbers of the whole session, which is what the archive file holds.
+  const all = o.since ? candidates(readSession(messages, CHUNK), CHUNK, '').pieces : judged;
+  const filed = all.slice(all.length - judged.length);
+  if (filed.some((p, n) => p.text !== judged[n].text)) throw new Error('the pieces judged are not the pieces filed');
+  // A piece Drex's likeliest answer for is "dead" is not handed back, however much room is left.
+  const ranked = filed
+    .map((p, n) => ({ p, d: r.decisions[judged[n].id] }))
+    .filter(({ d }) => d && Math.max(d.needed, d.gist) >= 1 - d.needed - d.gist)
+    .sort((a, b) => b.d.needed - a.d.needed);
+  const picked: typeof filed = [];
   let room = o.chars;
-  for (const p of ranked) {
-    const cost = p.text.length + p.label.length + 40;
+  for (const { p } of ranked) {
+    const cost = Buffer.byteLength(p.text) + p.label.length + 40; // bytes: Codex meters a hook's context by them
     if (cost > room) continue;
     picked.push(p);
     room -= cost;

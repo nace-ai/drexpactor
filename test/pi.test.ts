@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import extension from '../pi/index.ts';
+import { fakeDrex } from './fake.ts';
 
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const big = (tag: string) => Array.from({ length: 60 }, (_, n) => `${tag} line ${n} ${'.'.repeat(40)}`).join('\n');
@@ -20,25 +20,7 @@ const entries = [
   said('e8', 'assistant', [{ type: 'text', text: 'On it.' }]),
 ];
 
-/** A Drex that needs a piece when its text says LIVE, and says a piece answers the first question when it says DEAD. */
-const seen: { headers: Record<string, string | string[] | undefined>; ids: string[]; state: string }[] = [];
-const server = createServer((req, res) => {
-  let body = '';
-  req.on('data', (c) => (body += c));
-  req.on('end', () => {
-    const { state, questions } = JSON.parse(body);
-    seen.push({ headers: req.headers, ids: Object.keys(questions), state });
-    const answers = Object.fromEntries(
-      Object.entries(questions).map(([id, q]: [string, any]) => {
-        const text = (state.split(`[part ${id}]\n`)[1] ?? state.split(`[output ${id.split('.')[0]}]\n`)[1] ?? '').split('\n[')[0];
-        const probabilities = q.criteria.q1 ? (text.includes('DEAD') ? { q1: 0.9, none: 0.1 } : { q1: 0.01, none: 0.99 }) : text.includes('LIVE') ? { needed: 0.9, gist: 0.05, dead: 0.05 } : { needed: 0.02, gist: 0.08, dead: 0.9 };
-        return [id, { type: 'choice', choice: 'x', probabilities }];
-      }),
-    );
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ answers, usage: { input_tokens: 1000 } }));
-  });
-});
+let drex: Awaited<ReturnType<typeof fakeDrex>>;
 
 const handlers: Record<string, (event: any, ctx: any) => Promise<any>> = {};
 let tool: any;
@@ -50,13 +32,13 @@ const context = (tokens: number, branch = entries, held = branch) => ({
 });
 
 before(async () => {
-  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  drex = await fakeDrex();
   process.env.DREX_API_KEY = 'test-key';
-  process.env.DREX_BASE_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.DREX_BASE_URL = drex.url;
   process.env.DREX_COMPACT_HOME = mkdtempSync(join(tmpdir(), 'drex-compact-'));
   extension({ on: (name: string, handler: any) => (handlers[name] = handler), registerTool: (t: any) => (tool = t) } as never);
 });
-after(() => server.close());
+after(() => drex.close());
 
 test('pi compacts: the cut session is the summary, the tail is the one pi keeps, and Drex is told who asks', async () => {
   const r = await handlers.session_before_compact({ branchEntries: entries, preparation: { firstKeptEntryId: 'e7', tokensBefore: 3000 }, signal: { aborted: false } }, context(3000));
@@ -69,7 +51,7 @@ test('pi compacts: the cut session is the summary, the tail is the one pi keeps,
   assert.match(summary, /<modified-files>\nlive\.ts\n<\/modified-files>/);
   assert.match(readFileSync(details.drexCompact.archive, 'utf8'), /DEAD line 59/);
   assert.ok(Object.keys(details.drexCompact.cut).some((id) => id.startsWith('t1.')));
-  const h = seen.at(-1)!.headers;
+  const h = drex.seen.at(-1)!.headers;
   assert.equal(h['x-nace-client'], `${manifest.name}/${manifest.version}`);
   assert.equal(h['user-agent'], `${manifest.name}/${manifest.version}`);
   assert.equal(h['x-nace-agent'], 'pi');
@@ -86,7 +68,7 @@ test('a second compaction does not show Drex, or ask it about, what the first on
     said('e12', 'user', 'Go on.'),
   ];
   const r = await handlers.session_before_compact({ branchEntries: later, preparation: { firstKeptEntryId: 'e12', tokensBefore: 3000 }, signal: { aborted: false } }, context(3000, later));
-  const asked = seen.at(-1)!;
+  const asked = drex.seen.at(-1)!;
   assert.ok(asked.ids.some((id) => id.startsWith('t3.')));
   assert.ok(!asked.ids.some((id) => id.startsWith('t1.')));
   assert.doesNotMatch(asked.state, /DEAD line/);

@@ -249,8 +249,8 @@ const HEADER =
   'square brackets marks each cut and gives its lines in the session archive, where the full text still is.\n';
 
 /** The session as Drex reads it. Pieces in `hidden` (cut at an earlier compaction) are left out; when it is still
- * over Drex's request limit, the longest pieces show their two ends. */
-export function stateFor(s: Session, head: string, questionChars: number, hidden?: Set<string>): string {
+ * over Drex's request limit, the longest pieces show their two ends. Undefined when it cannot be made to fit. */
+export function stateFor(s: Session, head: string, questionChars: number, hidden?: Set<string>): string | undefined {
   const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(questionChars + head.length)) * 3;
   if (!hidden?.size && s.archive.length <= room) return head + s.archive;
   const all = s.archive.split('\n');
@@ -274,8 +274,7 @@ export function stateFor(s: Session, head: string, questionChars: number, hidden
   // Many small pieces make more questions than one request holds beside the session: they go out in several
   // requests, each with the session and at most 30% of questions.
   const share = MAX_REQUEST_TOKENS * 0.3 * 3;
-  if (questionChars > share) return stateFor(s, head, share, hidden);
-  throw new Error('the session does not fit a Drex request even with its outputs cut to their ends');
+  return questionChars > share ? stateFor(s, head, share, hidden) : undefined;
 }
 
 /** A session over Drex's request limit, as consecutive stretches that each fit a request with `head` and the
@@ -362,7 +361,19 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
 
   const before = drex ? { ...drex.usage } : undefined;
   if (rank !== 'recency') {
-    const answers = Object.keys(questions).length ? await drex!.ask(stateFor(s, head, JSON.stringify(questions).length, hidden), questions) : {};
+    const size = JSON.stringify(questions).length;
+    const state = size > 2 ? stateFor(s, head, size, hidden) : '';
+    // A session that does not fit a request even with its outputs cut to their ends is judged a stretch at a time:
+    // each stretch is read whole and asked about the units it holds.
+    const answers =
+      state !== undefined
+        ? size > 2 ? await drex!.ask(state, questions) : {}
+        : Object.assign({}, ...(await Promise.all(
+            stretches(s, head, size).map(({ state, items }) => {
+              const here = Object.entries(questions).filter(([id]) => items.has(s.items.indexOf(d.units.get(id)!.item)));
+              return here.length ? drex!.ask(state, Object.fromEntries(here)) : {};
+            }),
+          )));
     for (const [id, a] of Object.entries(answers)) {
       const p = a.type === 'noul' ? { needed: a.noul, gist: 0 } : ((a as ChoiceAnswer).probabilities ?? {});
       Object.assign(d.units.get(id)!, { needed: p.needed ?? p.keep ?? 0, gist: p.gist ?? 0 });

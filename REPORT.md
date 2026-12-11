@@ -357,7 +357,40 @@ run on sessions that can be shown.
 - The notes in "notes + Drex cut" are the self-edit notes written at the cut, with the whole session in view.
 - Seconds for arms with a model call leave that call out; the summary's time was not recorded by the replay run.
 - Compacting every turn ran on the tuning cases only.
-- No arm was run inside a live agent. Everything is a replay from a cut.
+- The tables above are all replays from a cut. What was then run inside live agents is under "In running agents"
+  below: one run an arm, a check of the mechanism and not a measurement.
+
+## In running agents
+
+After the eval, the cut and recall were built for three agents and each was run where it installs. The eval's
+tables stand as they are; these are single runs.
+
+**pi** (the extension supplies the compaction; `eval/live.ts`, pi over RPC with no other extension, `gpt-6.1-sol`).
+
+- Six held-out pi sessions of 113K to 180K tokens were opened in pi at the case's cut, compacted with `/compact`,
+  and asked the case's questions with `recall` as the only tool. At a 35% budget: 57 of 59 right, 1.0 recall calls
+  a case. At 15%: 58 of 59, 2.0 calls. The eval on the same cases, context alone: 54 of 59 and 44 of 59 for Drex's
+  cut, 44 and 39 for truncation. A compaction took 3.3 to 5.8 seconds.
+- A fresh task in a scratch copy of this repo: read every source file, then answer seven questions about exact
+  values in them. With the cut forced at 30K tokens the extension compacted once, between two turns, in 1.2
+  seconds; the agent made 3 recall calls and answered 7 of 7.
+
+**Claude Code and Codex** (the agent keeps its own summary; the hooks archive the session, hand back what Drex
+ranks highest and name the recall command; `eval/hosts.ts`). The agent reads the same source without being told
+what it will be asked, the session is compacted, the files are removed, and it is asked the seven questions. Each
+agent ran once with drex-compact and once without.
+
+| agent | compaction | with drex-compact | without |
+|---|---|---|---|
+| Claude Code, Sonnet | `/compact`, once | 7 of 7; 8 tool calls, 7 of them recall; 196K input tokens over the requests | 7 of 7; 20 tool calls, grep and Read over its own transcript file; 755K input tokens |
+| Codex, low reasoning | its own, twice while reading | 7 of 7; one recall call and one search of the archive | 2 of 7; "unknown" for the other five |
+
+Both hooks ran in both agents, and what the second one hands back reached the agent whole (7,578 and 6,948
+characters). Claude Code's summary names the session's transcript file, which is how the agent without
+drex-compact found the values; Codex's compaction leaves nothing to search.
+
+Two earlier runs of these tasks were thrown away: the scratch copy held `eval/live.ts` and `eval/hosts.ts`, which
+contain the questions and their answers. Both files are now left out of the copy.
 
 ## Spend
 

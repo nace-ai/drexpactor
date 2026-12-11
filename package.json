@@ -1,11 +1,33 @@
 {
   "name": "drex-compact",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "Context compaction for coding agents, decided by Drex. Eval and candidates.",
+  "description": "Context compaction for coding agents, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking. For pi, Claude Code and Codex.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "claude-code",
+    "codex",
+    "compaction",
+    "context",
+    "drex"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nace-ai/drex-compact.git"
+  },
   "type": "module",
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18"
+  },
+  "bin": {
+    "drex-compact": "bin/drex-compact"
+  },
+  "pi": {
+    "extensions": [
+      "./pi/index.ts"
+    ]
   },
   "scripts": {
     "eval": "node eval/run.ts",

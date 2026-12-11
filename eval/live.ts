@@ -10,7 +10,7 @@
  *
  * Results go to .bench/live/. The model is the eval's, through pi's openai provider. */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BENCH, MODEL, Model, PROMPTS, ROOT, charge, env, fill, readJson, selectCases, spent, writeJson, type Case } from './lib.ts';
@@ -191,6 +191,7 @@ async function task(): Promise<void> {
   const scratch = mkdtempSync(join(tmpdir(), 'drex-compact-task-'));
   for (const d of ['src', 'eval', 'test', 'pi']) cpSync(join(ROOT, d), join(scratch, d), { recursive: true });
   cpSync(join(ROOT, 'package.json'), join(scratch, 'package.json'));
+  for (const key of ['live.ts', 'hosts.ts']) rmSync(join(scratch, 'eval', key)); // they hold these questions and their answers
   const pi = new Pi(scratch, ['--session-dir', join(scratch, '.sessions'), '--tools', 'read,bash,write,recall'], { DREX_COMPACT_AT: at, DREX_COMPACT_HOME: join(scratch, 'home') });
   const ask = `Read every .ts file under src/, eval/ and pi/ in full with the read tool, one file a call, src/ first, in alphabetical order. Do not use bash to read them, do not skip any, and read each file once only: for anything in a file you have already read, use your context or recall. ` +
     `Only when you have read them all, write ANSWERS.md with the answers to these, each on its own line as "<number>. <answer>":\n` +
