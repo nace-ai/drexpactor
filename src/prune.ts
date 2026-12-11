@@ -13,6 +13,8 @@ export interface PruneOptions {
   tailShare?: number;
   /** What the agent itself says it does next and still needs; without it Drex reads that off the session's end. */
   intent?: string;
+  /** The user's message that is waiting when the compaction runs: Drex cuts with it in view. */
+  asked?: string;
   /** What the budget is spent on first: what Drex says is most needed, that per character, or (asking nothing)
    * the newest. */
   rank?: 'needed' | 'density' | 'recency';
@@ -239,8 +241,7 @@ const HEADER =
   'square brackets marks each cut and gives its lines in the session archive, where the full text still is.\n';
 
 /** The session as Drex reads it; when it is over Drex's request limit, the longest pieces show their two ends. */
-export function stateFor(s: Session, intent: string | undefined, questionChars: number): string {
-  const head = intent ? `<what the agent says it does next>\n${intent}\n</what the agent says it does next>\n\n` : '';
+export function stateFor(s: Session, head: string, questionChars: number): string {
   const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(questionChars + head.length)) * 3;
   if (s.archive.length <= room) return head + s.archive;
   const all = s.archive.split('\n');
@@ -262,7 +263,7 @@ export function stateFor(s: Session, intent: string | undefined, questionChars: 
   // Many small pieces make more questions than one request holds beside the session: they go out in several
   // requests, each with the session and at most 30% of questions.
   const share = MAX_REQUEST_TOKENS * 0.3 * 3;
-  if (questionChars > share) return stateFor(s, intent, share);
+  if (questionChars > share) return stateFor(s, head, share);
   throw new Error('the session does not fit a Drex request even with its outputs cut to their ends');
 }
 
@@ -271,7 +272,16 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   const s = readSession(messages, o.chunkChars ?? Infinity, o.texts === 'drex');
   const tail = newest(messages, (o.tailShare ?? 0.25) * o.budget);
   const w = WORDINGS[o.wording ?? 'v1'];
-  const against = o.intent ? ' Judge it against what the agent says it does next (at the top) and the session.' : '';
+  const against = o.intent
+    ? ' Judge it against what the agent says it does next (at the top) and the session.'
+    : o.asked
+      ? ' The user has just asked what is at the top, and the agent answers that next: judge it against that and the session.'
+      : '';
+  const head = o.intent
+    ? `<what the agent says it does next>\n${o.intent}\n</what the agent says it does next>\n\n`
+    : o.asked
+      ? `<what the user asks next>\n${o.asked.length > 4000 ? o.asked.slice(0, 4000) + '…' : o.asked}\n</what the user asks next>\n\n`
+      : '';
   const rank = o.rank ?? 'needed';
   const d = new Draft(s);
 
@@ -308,7 +318,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
 
   const before = drex ? { ...drex.usage } : undefined;
   if (rank !== 'recency' && Object.keys(questions).length) {
-    const answers = await drex!.ask(stateFor(s, o.intent, JSON.stringify(questions).length), questions);
+    const answers = await drex!.ask(stateFor(s, head, JSON.stringify(questions).length), questions);
     for (const [id, a] of Object.entries(answers)) {
       const p = a.type === 'noul' ? { needed: a.noul, gist: 0 } : ((a as ChoiceAnswer).probabilities ?? {});
       Object.assign(d.units.get(id)!, { needed: p.needed ?? p.keep ?? 0, gist: p.gist ?? 0 });

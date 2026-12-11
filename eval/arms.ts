@@ -55,8 +55,9 @@ const truncate: Arm = async ({ prefix, budget }) => ({
 const pruned =
   (base: Partial<PruneOptions>) =>
   (o: Options): Arm =>
-  async ({ prefix, budget }) => {
-    const r = await prune(prefix, drex(), { budget, ...base, ...(o as Partial<PruneOptions>) });
+  async ({ prefix, budget, c }) => {
+    // `asked=1`: the compaction runs with the user's next message waiting, as it does when a turn starts over the limit.
+    const r = await prune(prefix, drex(), { budget, ...base, ...(o as Partial<PruneOptions>), asked: o.asked ? c.message : undefined });
     return { context: r.context, messages: r.messages, archive: r.archive, stats: r.stats as ArmOutput['stats'], decisions: r.decisions };
   };
 
@@ -197,6 +198,35 @@ const twice =
     return { ...two, stats: { ...two.stats, firstCut: earlier.id, firstTokens: one.context.length / 3, llmUsd: ((one.stats.llmUsd as number) ?? 0) + ((two.stats.llmUsd as number) ?? 0) || undefined } };
   };
 
+/** Always on: the session is compacted again each time it has grown by `step` of the window past its budget, each
+ * compaction starting from the last one's output, so by the cut it has been through several. What does that cost
+ * against compacting once, at the cut? */
+const rolling =
+  (o: Options): Arm =>
+  async (input) => {
+    const inner = parseArm(String(o.of).replaceAll('~', ':').replaceAll('^', '+')).arm;
+    const step = Number(o.step ?? 0.1) * input.c.window;
+    const size = (ms: Message[]) => rendered(ms).length / CHARS_PER_TOKEN;
+    let carried: Message[] = [];
+    let held = 0, added = 0, times = 0, usd = 0, since = 0;
+    for (let i = 0; i < input.prefix.length; i++) {
+      added += size([input.prefix[i]]);
+      const next = input.prefix[i + 1];
+      // Only where a turn ends: never between a tool call and its output, and not at the cut itself.
+      if (!next || next.role === 'tool' || held + added <= input.budget + step) continue;
+      const one = await inner({ ...input, prefix: [...carried, ...input.prefix.slice(since, i + 1)] });
+      if (!one.messages) throw new Error('the arm keeps no messages to compact again');
+      carried = one.messages;
+      held = size(carried);
+      since = i + 1;
+      added = 0;
+      times++;
+      usd += (one.stats.drexUsd as number) ?? 0;
+    }
+    const last = await inner({ ...input, prefix: [...carried, ...input.prefix.slice(since)] });
+    return { ...last, stats: { ...last.stats, times: times + 1, drexUsd: usd + ((last.stats.drexUsd as number) ?? 0) } };
+  };
+
 /** Second round: notes the agent itself wrote (the `selfedit` arm's context, at most half the budget) on top of
  * Drex's cut of the session, which gets the rest. Do written notes and kept evidence add up? */
 const hybrid =
@@ -207,12 +237,41 @@ const hybrid =
     const path = from === 'brief' ? join(BENCH, 'llm', 'brief', `${input.c.id}.json`) : join(BENCH, 'ctx', from, `${input.c.id}.json`);
     if (!existsSync(path)) throw new Error(`no ${from} notes for ${input.c.id}`);
     const made = from === 'brief' ? { context: '\n' + readJson(path).text, stats: { llmUsd: readJson(path).usd } } : readJson(path);
+    return joined(input, made);
+  };
+
+/** The same, with the writer made cheap: the model writes its brief from Drex's 35% cut of the session, not from
+ * the whole of it, so it reads about a third as much. Drex's 15% cut then fills what room the brief leaves. */
+const distilled =
+  (o: Options): Arm =>
+  async (input) => {
+    const from = String(o.from ?? 'spans~traces=drex/35').replaceAll('/', '@').replaceAll('~', ':');
+    const kept = join(BENCH, 'ctx', from, `${input.c.id}.json`);
+    if (!existsSync(kept)) throw new Error(`no ${from} context for ${input.c.id}`);
+    const path = join(BENCH, 'llm', 'brief35', `${input.c.id}.json`);
+    if (!existsSync(path)) {
+      const r = await input.model.ask(
+        [
+          ['developer', 'You are a coding agent in the middle of a working session with a user. Your context so far is below.'],
+          ['user', `<context>\n${readJson(kept).context}\n</context>`],
+          ['user', BRIEF],
+        ],
+        { purpose: 'brief35', effort: 'low', maxOutput: 6000 },
+      );
+      writeJson(path, { text: r.text, usd: r.usd });
+    }
+    return joined(input, { context: '\n' + readJson(path).text, stats: { llmUsd: readJson(path).usd } });
+  };
+
+const joined = async (input: ArmInput, made: { context: string; stats: { llmUsd?: number } }): Promise<ArmOutput> => {
+  {
     const body: string = made.context.slice(made.context.indexOf('\n') + 1);
     const cap = (input.budget * CHARS_PER_TOKEN) / 2;
     const notes = 'Notes the agent itself kept of the session so far:\n' + (body.length > cap ? body.slice(0, cap) + '\n[… the notes are cut here …]' : body);
     const r = await prune(input.prefix, drex(), { budget: input.budget - notes.length / CHARS_PER_TOKEN, chunkChars: 2000, traces: 'drex' });
     return { context: `${notes}\n\n${r.context}`, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: made.stats.llmUsd, notesTokens: notes.length / CHARS_PER_TOKEN } as ArmOutput['stats'] };
-  };
+  }
+};
 
 /** What is asked now decides what comes back: another arm's context (`on=`), with the pieces Drex recalls for the
  * case's questions appended, or with `for=message` for the user's next message. The share after `@` is the room
@@ -225,7 +284,9 @@ const recalling =
     const path = join(BENCH, 'ctx', on, `${input.c.id}.json`);
     if (!existsSync(path)) throw new Error(`no ${on} context for ${input.c.id}`);
     const base = readJson(path);
-    const queries = o.for === 'message' ? [input.c.message] : input.c.questions.map((q) => q.question);
+    // `for=asks` needs nothing from the future: what is asked is what the user asked in the session itself.
+    const asks = input.prefix.filter((m) => m.role === 'user' && m.own !== false && m.text.trim().split(/\s+/).length >= 3).slice(-10).map((m) => m.text.slice(0, 600));
+    const queries = o.for === 'message' ? [input.c.message] : o.for === 'asks' ? asks : input.c.questions.map((q) => q.question);
     const r = await recall(input.prefix, o.by === 'words' ? undefined : drex(), queries, {
       budget: input.budget, have: base.context, per: o.per as number | undefined, floor: o.floor as number | undefined,
     });
@@ -239,7 +300,9 @@ const recalling =
 
 export const ARMS: Record<string, (o: Options) => Arm> = {
   twice,
+  rolling,
   hybrid,
+  distilled,
   recall: recalling,
   fjc,
   intent,

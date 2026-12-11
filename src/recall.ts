@@ -119,7 +119,7 @@ export async function recall(messages: Message[], drex: Drex | undefined, querie
     // The questions carry what is asked, so they are long: at most 30% of a request is left to them, and they go
     // out in as many requests as that takes.
     const reserved = Math.min(JSON.stringify(questions).length, MAX_REQUEST_TOKENS * 0.3 * 3);
-    const answers = await drex.ask(top + stateFor(s, undefined, reserved + top.length), questions);
+    const answers = await drex.ask(stateFor(s, top, reserved), questions);
     for (const p of pieces) {
       const probabilities = (answers[p.id] as ChoiceAnswer).probabilities ?? {};
       p.scores = queries.map((_, j) => probabilities[`q${j + 1}`] ?? 0);

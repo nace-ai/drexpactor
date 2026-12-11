@@ -1,15 +1,17 @@
 /** The eval's command line: `node eval/run.ts <step> [--arm a,b] [--split dev|test|new|heldout|all] [--case id,id]`. */
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pyLen, rendered, tokens, type Message } from '../src/messages.ts';
 import * as sessionModule from '../src/session.ts';
 import { newest } from '../src/prune.ts';
 import { parseArm, type ArmOutput } from './arms.ts';
+import { Drex } from '../src/drex.ts';
+import { recall } from '../src/recall.ts';
 import { keyTerms, retention } from './terms.ts';
 import {
   BENCH, Model, PROMPTS, REPLAY, fill, interval, loadPrefix, mean, median, pool, readJson, rng, selectCases, spent,
-  tuningIds, allCases, writeJson, type Case,
+  tuningIds, allCases, env, writeJson, type Case,
   QUESTIONS, parts,
 } from './lib.ts';
 
@@ -28,10 +30,14 @@ const parallel = Number(flag('parallel', '6'));
 const ctxPath = (arm: string, id: string) => join(BENCH, 'ctx', arm, `${id}.json`);
 /** `--lookup` is the second protocol: the answering model may search the archived session. Its answers and grades
  * are kept apart from the first protocol's. */
-const lookup = has('lookup');
+// `--tool recall` gives it one tool in place of grep and read: `recall`, which takes plain questions and has Drex
+// pick the passages that answer them. `--tool words` is the same tool with a search by shared words behind it.
+const tool = flag('tool');
+const lookup = has('lookup') || !!tool;
+const protocol = tool ? `tool-${tool}` : 'lookup';
 // `full` holds everything already, so it is answered once, without lookups, and is the reference in both.
-const ansPath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? 'ans-lookup' : 'ans', arm, `${id}.json`);
-const gradePath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? 'grade-lookup' : 'grade', arm, `${id}.json`);
+const ansPath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? `ans-${protocol}` : 'ans', arm, `${id}.json`);
+const gradePath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? `grade-${protocol}` : 'grade', arm, `${id}.json`);
 
 // --- steps -------------------------------------------------------------------------------------------------------
 
@@ -51,6 +57,8 @@ async function compact(): Promise<void> {
       out.stats.seconds ||= (performance.now() - started) / 1000;
       delete out.messages; // the text is what is answered from
       writeJson(dest, { arm: spec, id: c.id, budget, ...out });
+      // Drex has no ledger of its own: every compaction's Drex cost is added up here.
+      if (out.stats.drexUsd) appendFileSync(join(BENCH, 'drex-spend.jsonl'), JSON.stringify({ arm: spec, id: c.id, usd: out.stats.drexUsd }) + '\n');
       console.log(
         `[${spec}] ${c.id}: ${Math.round(out.context.length / 3000)}K of ${Math.round(budget / 1000)}K, ` +
           `${out.stats.seconds.toFixed(1)}s${out.stats.fallback ? ' FALLBACK ' + out.stats.fallback : ''}`,
@@ -98,6 +106,13 @@ const LOOKUP_TOOLS = [
   { type: 'function', name: 'read', strict: true, description: 'Read lines of the session archive, at most 150 a call.',
     parameters: { type: 'object', additionalProperties: false, required: ['from', 'to'], properties: { from: { type: 'integer' }, to: { type: 'integer' } } } },
 ];
+const RECALL_BRIEF =
+  ' The whole earlier session is kept, uncut, in a session archive. `recall` takes what you need to know as plain ' +
+  'questions and returns the passages of the earlier session that answer them.';
+const RECALL_TOOLS = [
+  { type: 'function', name: 'recall', strict: true, description: 'Ask the session archive. Returns the passages of the earlier session that hold the answers, with their archive lines.',
+    parameters: { type: 'object', additionalProperties: false, required: ['questions'], properties: { questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' }, description: 'Each thing you need to know, as a plain question.' } } } },
+];
 const MAX_ROUNDS = 5;
 
 function lookedUp(archive: string[], name: string, args: any): string {
@@ -128,14 +143,14 @@ const LOOKUP_CONTINUE = `The user now writes:
 
 Continue the session from here, as you would in it. If your context lacks something you need for that, look it up in \
 the session archive first. Then write your reply to the user, and after it the tool calls you would make next, in \
-order, with their arguments. Apart from the archive's \`grep\` and \`read\`, tools cannot run here, so stop after \
+order, with their arguments. Apart from the archive's {own}, tools cannot run here, so stop after \
 listing them. Do not mention this setup.`;
 
 /** One request answered with the archive to hand: up to MAX_ROUNDS of lookups, every round's tokens counted. */
-async function looking(model: Model, archive: string[], input: any[], o: { purpose: string; schema?: object; effort?: string }) {
+async function looking(model: Model, look: (name: string, args: any) => Promise<string>, input: any[], o: { purpose: string; schema?: object; effort?: string }) {
   const out = { usd: 0, rounds: 0, lookups: 0, tokens: 0, first: 0, text: '', json: undefined as any };
   for (let round = 1; ; round++) {
-    const r = await model.ask([], { ...o, input, tools: LOOKUP_TOOLS, toolChoice: round > MAX_ROUNDS ? 'none' : 'auto' } as never);
+    const r = await model.ask([], { ...o, input, tools: tool ? RECALL_TOOLS : LOOKUP_TOOLS, toolChoice: round > MAX_ROUNDS ? 'none' : 'auto' } as never);
     out.usd += r.usd;
     out.rounds = round;
     out.tokens += r.usage.input_tokens;
@@ -147,7 +162,7 @@ async function looking(model: Model, archive: string[], input: any[], o: { purpo
       out.lookups++;
       let result: string;
       try {
-        result = lookedUp(archive, call.name, JSON.parse(call.arguments));
+        result = await look(call.name, JSON.parse(call.arguments));
       } catch (e) {
         result = `error: ${e}`;
       }
@@ -163,19 +178,31 @@ async function answerLookingUp(model: Model, c: Case, spec: string, mode: string
   const ctx = readJson(ctxPath(spec, c.id));
   const archive: string[] = (ctx.archive ?? sessionModule.readSession(loadPrefix(c)).archive).split('\n');
   const head = [
-    { role: 'developer', content: PROMPTS.BRIEF + LOOKUP_BRIEF },
+    { role: 'developer', content: PROMPTS.BRIEF + (tool ? RECALL_BRIEF : LOOKUP_BRIEF) },
     { role: 'user', content: `<context>\n${ctx.context}\n</context>` },
   ];
+  // What `recall` has returned is not returned again; each question may bring back about 1000 tokens.
+  let have: string = ctx.context;
+  let drexUsd = 0;
+  const look = async (name: string, args: any): Promise<string> => {
+    if (!tool) return lookedUp(archive, name, args);
+    const asked: string[] = args.questions;
+    const r = await recall(loadPrefix(c), tool === 'words' ? undefined : new Drex({ apiKey: env('DREX_API_KEY') }), asked, { budget: Math.min(10_000, 1000 * asked.length), have });
+    have += '\n' + r.text;
+    drexUsd += r.stats.drexUsd ?? 0;
+    return r.text || 'The archive holds nothing more that answers these.';
+  };
   if (mode !== 'reply' && out.answers?.length !== c.questions.length) {
     const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
-    const r = await looking(model, archive, [...head, { role: 'user', content: fill(LOOKUP_PROBE, { questions: listed }) }], {
+    const r = await looking(model, look, [...head, { role: 'user', content: fill(LOOKUP_PROBE, { questions: listed }) }], {
       purpose: `lookup ${spec}`, schema: answersSchema(c.questions.length), effort: 'low',
     });
-    Object.assign(out, { usd: out.usd + r.usd, rounds: r.rounds, lookups: r.lookups, tokens_all_rounds: r.tokens, probe_tokens: r.first, answers: r.json.answers });
+    Object.assign(out, { usd: out.usd + r.usd, rounds: r.rounds, lookups: r.lookups, tokens_all_rounds: r.tokens, probe_tokens: r.first, answers: r.json.answers, drex_usd: drexUsd });
+    if (drexUsd) appendFileSync(join(BENCH, 'drex-spend.jsonl'), JSON.stringify({ arm: `${protocol} ${spec}`, id: c.id, usd: drexUsd }) + '\n');
     console.log(`[${spec}] ${c.id}: ${r.lookups} lookups in ${r.rounds} rounds, $${r.usd.toFixed(3)}`);
   }
   if (mode !== 'probes' && out.reply === undefined) {
-    const r = await looking(model, archive, [...head, { role: 'user', content: fill(LOOKUP_CONTINUE, { message: c.message }) }], { purpose: `lookup reply ${spec}` });
+    const r = await looking(model, look, [...head, { role: 'user', content: fill(LOOKUP_CONTINUE, { message: c.message, own: tool ? '`recall`' : '`grep` and `read`' }) }], { purpose: `lookup reply ${spec}` });
     Object.assign(out, { usd: out.usd + r.usd, reply: r.text, reply_usd: r.usd, reply_rounds: r.rounds, reply_lookups: r.lookups, reply_tokens_all_rounds: r.tokens, context_tokens: r.first });
     console.log(`[${spec}] ${c.id}: reply after ${r.lookups} lookups, $${r.usd.toFixed(3)}`);
   }
@@ -239,9 +266,11 @@ async function judge(): Promise<void> {
     parallel,
     async (c) => {
       if (existsSync(judgePath(c.id))) return;
-      // `--lookup-arm` names arms whose reply was made with the archive to search: they are judged with the rest.
+      // `--lookup-arm` names arms whose reply was made with the archive to search (grep and read), `--recall-arm`
+      // those made with the `recall` tool: they are judged with the rest.
       const replies = new Map<string, string>();
-      for (const [name, path] of [...arms.map((a) => [a, join(BENCH, 'ans', a, `${c.id}.json`)]), ...list('lookup-arm').map((a) => [`${a}+lookup`, join(BENCH, 'ans-lookup', a, `${c.id}.json`)])]) {
+      for (const [name, path] of [...arms.map((a) => [a, join(BENCH, 'ans', a, `${c.id}.json`)]), ...list('lookup-arm').map((a) => [`${a}+lookup`, join(BENCH, 'ans-lookup', a, `${c.id}.json`)]),
+        ...list('recall-arm').map((a) => [`${a}+recall`, join(BENCH, 'ans-tool-recall', a, `${c.id}.json`)])]) {
         if (existsSync(path) && readJson(path).reply !== undefined) replies.set(name, readJson(path).reply);
       }
       const have = [...replies.keys()];
@@ -376,7 +405,7 @@ function report(): void {
       `| ${arm} | ${rows.length} | ${share('correct')} | ${arm === vs ? '–' : interval(diffs)} | ${share('partial')} | ${share('abstained')} ` +
         `| ${share('wrong')} | ${(mean(kept) * 100).toFixed(0)}% | ${(median(ans.map((a) => a.probe_tokens ?? a.context_tokens)) / 1000).toFixed(1)}K ` +
         `| ${mean(ctx.map((r) => (r.o.stats.drexUsd ?? 0) + (r.o.stats.llmUsd ?? 0))).toFixed(4)} | ${median(ctx.map((r) => r.o.stats.seconds)).toFixed(1)} |` +
-        (lookup && arm !== 'full' ? ` ${mean(ans.map((a) => a.lookups)).toFixed(1)} lookups, ${(mean(ans.map((a) => a.tokens_all_rounds)) / 1000).toFixed(1)}K tokens over all rounds, $${mean(ans.map((a) => a.usd)).toFixed(3)} an answer |` : ''),
+        (lookup && arm !== 'full' ? ` ${mean(ans.map((a) => a.lookups)).toFixed(1)} lookups in ${mean(ans.map((a) => a.rounds)).toFixed(1)} rounds, ${(mean(ans.map((a) => a.tokens_all_rounds)) / 1000).toFixed(1)}K tokens over all rounds, $${mean(ans.map((a) => a.usd + (a.drex_usd ?? 0))).toFixed(3)} an answer |` : ''),
     );
   }
   console.log(`\nspent $${spent().toFixed(2)} so far`);
