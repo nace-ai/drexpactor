@@ -1,14 +1,14 @@
 # Results
 
-drex-compact against what agents do today and against three published approaches, on 80 held-out coding sessions.
+Drexpactor against what agents do today and against three published approaches, on 80 held-out coding sessions.
 To run the same eval on your own sessions, see [README.md](README.md).
 
 ## What is compared
 
 | | what it does |
 | --- | --- |
-| **Drex's cut** | drex-compact. Drex judges every tool output in pieces; the session is cut to a budget and stays word for word. |
-| **Recall** | drex-compact. The agent asks a plain question; Drex returns the cut passages that answer it. |
+| **Drex's cut** | Drexpactor. Drex judges every tool output in pieces; the session is cut to a budget and stays word for word. |
+| **Recall** | Drexpactor. The agent asks a plain question; Drex returns the cut passages that answer it. |
 | Newest turns | Keeps the newest turns that fit. |
 | LLM summary | The agent's own compaction: a model writes a summary. Intern's, so on Intern sessions only. |
 | grep and read | The agent searches the uncut session on disk with its own tools. |
@@ -122,7 +122,7 @@ No loss these 19 sessions can show.
 
 One run each: a check that it works where it is installed, not a benchmark.
 
-| agent | task | with drex-compact | without |
+| agent | task | with Drexpactor | without |
 | --- | --- | --- | --- |
 | pi | 6 real sessions of 113K to 180K tokens, compacted by the extension, asked their questions with `recall` as the only tool | 57 of 59 right at 35%, 58 of 59 at 15% | the eval's cut without recall: 54 and 44 of 59 |
 | Claude Code (Sonnet) | read this repo's source, `/compact`, files removed, asked seven exact values | 7 of 7 in 8 tool calls, 7 of them recall | 7 of 7 in 20 tool calls, grepping its own transcript; almost 4 times the input tokens |

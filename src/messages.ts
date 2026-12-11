@@ -1,4 +1,4 @@
-/** A session as drex-compact sees it, whatever the agent that wrote it. */
+/** A session as Drexpactor sees it, whatever the agent that wrote it. */
 
 export interface ToolCall {
   id: string;

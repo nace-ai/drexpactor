@@ -43,14 +43,14 @@ let drex: Awaited<ReturnType<typeof fakeDrex>>;
 let home: string;
 before(async () => {
   drex = await fakeDrex();
-  home = mkdtempSync(join(tmpdir(), 'drex-compact-'));
+  home = mkdtempSync(join(tmpdir(), 'drexpactor-'));
 });
 after(() => drex.close());
 
 /** The command as a host runs it: its own process, the hook's JSON on stdin. */
 function run(args: string[], input = '', env: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((done) => {
-    const child = spawn(join(root, 'bin', 'drex-compact'), args, { env: { PATH: process.env.PATH, DREX_API_KEY: 'test-key', DREX_BASE_URL: drex.url, DREX_COMPACT_HOME: home, ...env } });
+    const child = spawn(join(root, 'bin', 'drexpactor'), args, { env: { PATH: process.env.PATH, DREX_API_KEY: 'test-key', DREX_BASE_URL: drex.url, DREXPACTOR_HOME: home, ...env } });
     let out = '';
     let err = '';
     child.stdout.on('data', (c) => (out += c));
@@ -82,7 +82,7 @@ for (const [agent, before, compacted] of [['claude-code', claude, claudeCompacte
     assert.match(context, /LIVE line 59/);
     assert.doesNotMatch(context, /DEAD line/);
     const command = context.match(/run: (.+) "your question"/)![1];
-    assert.match(command, /bin\/drex-compact" recall --session /);
+    assert.match(command, /bin\/drexpactor" recall --session /);
     const archive = context.match(/archive: (\S+)/)![1];
     assert.match(readFileSync(archive, 'utf8'), /DEAD line 59/);
     assert.equal(statSync(archive).mode & 0o777, 0o600); // the session's second copy is its owner's only
@@ -127,7 +127,7 @@ test('with no key the hook leaves the host to its own compaction, and recall say
   assert.equal((await run(['hook'], 'not json')).code, 0); // a hook that fails must not fail the compaction
   // Installed as a Claude Code plugin, the command is on the agent's PATH and is named bare.
   await run(['hook'], JSON.stringify({ session_id: 'plugin', hook_event_name: 'PreCompact', transcript_path: transcript }), { CLAUDE_PLUGIN_ROOT: root });
-  assert.match((await run(['hook'], JSON.stringify({ session_id: 'plugin', hook_event_name: 'SessionStart', source: 'compact' }))).out, /run: drex-compact recall --session plugin /);
+  assert.match((await run(['hook'], JSON.stringify({ session_id: 'plugin', hook_event_name: 'SessionStart', source: 'compact' }))).out, /run: drexpactor recall --session plugin /);
   const none = await run(['recall', '--session', 'never-compacted', 'anything']);
   assert.equal(none.code, 1);
   assert.match(none.err, /nothing was cut/);

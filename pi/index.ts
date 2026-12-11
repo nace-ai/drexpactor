@@ -1,4 +1,4 @@
-/** drex-compact for pi. When the context is compacted, Drex's cut of the session takes the place of a written
+/** Drexpactor for pi. When the context is compacted, Drex's cut of the session takes the place of a written
  * summary; `recall` brings back what was cut. Without `DREX_API_KEY`, or when Drex cannot be reached, pi compacts
  * as it always does. */
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -13,15 +13,15 @@ const number = (name: string, fallback: number): number => {
 };
 
 /** The share of the window the agent keeps after a compaction: the held-out runs' larger budget. */
-const KEEP = () => number('DREX_COMPACT_KEEP', 0.35);
-/** Context tokens at which drex-compact compacts by itself. Drex reads about 260K tokens in one request, and pi
+const KEEP = () => number('DREXPACTOR_KEEP', 0.35);
+/** Context tokens at which drexpactor compacts by itself. Drex reads about 260K tokens in one request, and pi
  * would let a 1M-token window fill; 0 leaves the moment to pi. */
-const AT = () => number('DREX_COMPACT_AT', 180_000);
+const AT = () => number('DREXPACTOR_AT', 180_000);
 
 interface Details {
   readFiles: string[];
   modifiedFiles: string[];
-  drexCompact: { cut: Cut; stats: Record<string, number>; archive: string };
+  drexpactor: { cut: Cut; stats: Record<string, number>; archive: string };
 }
 
 const listed = (tag: string, paths: string[]): string => (paths.length ? `\n\n<${tag}>\n${paths.join('\n')}\n</${tag}>` : '');
@@ -44,7 +44,7 @@ async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | u
     if (tailFrom < 0) tailFrom = messages.length;
   }
   if (tailFrom === 0) return undefined; // nothing before the tail to cut
-  const before = entries.findLast((e) => e.type === 'compaction' && e.details?.drexCompact)?.details.drexCompact as Details['drexCompact'] | undefined;
+  const before = entries.findLast((e) => e.type === 'compaction' && e.details?.drexpactor)?.details.drexpactor as Details['drexpactor'] | undefined;
   const r = await compact(messages, drex, { budget, tailFrom, prior: before?.cut });
   const archive = writeArchive(ctx.sessionManager.getSessionId(), messages);
   const touched = files(messages, tailFrom);
@@ -54,19 +54,19 @@ async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | u
   return {
     summary,
     firstKeptEntryId: tailFrom < messages.length ? entries[at[tailFrom]].id : null,
-    details: { ...touched, drexCompact: { cut: r.cut, stats: r.stats, archive } },
-    note: `drex-compact: kept ${Math.round(summary.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s`,
+    details: { ...touched, drexpactor: { cut: r.cut, stats: r.stats, archive } },
+    note: `drexpactor: kept ${Math.round(summary.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s`,
   };
 }
 
 export default function (pi: ExtensionAPI) {
   let warned = false;
   const failed = (ctx: ExtensionContext, error: unknown) => {
-    if (ctx.hasUI) ctx.ui.notify(`drex-compact: ${error instanceof Error ? error.message : String(error)}; pi's own compaction runs instead`, 'warning');
+    if (ctx.hasUI) ctx.ui.notify(`drexpactor: ${error instanceof Error ? error.message : String(error)}; pi's own compaction runs instead`, 'warning');
   };
   const noKey = (ctx: ExtensionContext): boolean => {
     if (process.env.DREX_API_KEY) return false;
-    if (!warned && ctx.hasUI) ctx.ui.notify('drex-compact: DREX_API_KEY is not set, so pi compacts as usual. Get a key at https://console.nace.ai/dashboard', 'warning');
+    if (!warned && ctx.hasUI) ctx.ui.notify('drexpactor: DREX_API_KEY is not set, so pi compacts as usual. Get a key at https://console.nace.ai/dashboard', 'warning');
     warned = true;
     return true;
   };
@@ -85,7 +85,7 @@ export default function (pi: ExtensionAPI) {
   });
 
   // On a larger window the session would outgrow what Drex reads in one request before pi compacts, so the cut is
-  // made here, between two turns, once the context reaches `DREX_COMPACT_AT`.
+  // made here, between two turns, once the context reaches `DREXPACTOR_AT`.
   let notBefore = 0; // after a failure, not again on every turn: pi's own threshold is still there
   pi.on('turn_end', async (event, ctx) => {
     const tokens = ctx.getContextUsage()?.tokens;

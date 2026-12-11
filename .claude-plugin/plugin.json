@@ -1,13 +1,13 @@
 {
-  "name": "drex-compact",
+  "name": "drexpactor",
   "version": "0.1.0",
   "description": "Context compaction decided by Drex. Before the agent compacts, the whole session is archived and Drex picks what will be needed again; after it, the agent gets those parts word for word and a recall command that brings back anything else. Needs Node 22.18 or newer and DREX_API_KEY.",
   "author": {
     "name": "Nace AI",
     "url": "https://github.com/nace-ai"
   },
-  "homepage": "https://github.com/nace-ai/drex-compact",
-  "repository": "https://github.com/nace-ai/drex-compact",
+  "homepage": "https://github.com/nace-ai/drexpactor",
+  "repository": "https://github.com/nace-ai/drexpactor",
   "license": "MIT",
   "keywords": [
     "compaction",

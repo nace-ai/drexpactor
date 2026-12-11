@@ -35,7 +35,7 @@ before(async () => {
   drex = await fakeDrex();
   process.env.DREX_API_KEY = 'test-key';
   process.env.DREX_BASE_URL = drex.url;
-  process.env.DREX_COMPACT_HOME = mkdtempSync(join(tmpdir(), 'drex-compact-'));
+  process.env.DREXPACTOR_HOME = mkdtempSync(join(tmpdir(), 'drexpactor-'));
   extension({ on: (name: string, handler: any) => (handlers[name] = handler), registerTool: (t: any) => (tool = t) } as never);
 });
 after(() => drex.close());
@@ -49,8 +49,8 @@ test('pi compacts: the cut session is the summary, the tail is the one pi keeps,
   assert.match(summary, /omitted .*archive L\d+/);
   assert.doesNotMatch(summary, /Now fix it/); // the tail is not said twice
   assert.match(summary, /<modified-files>\nlive\.ts\n<\/modified-files>/);
-  assert.match(readFileSync(details.drexCompact.archive, 'utf8'), /DEAD line 59/);
-  assert.ok(Object.keys(details.drexCompact.cut).some((id) => id.startsWith('t1.')));
+  assert.match(readFileSync(details.drexpactor.archive, 'utf8'), /DEAD line 59/);
+  assert.ok(Object.keys(details.drexpactor.cut).some((id) => id.startsWith('t1.')));
   const h = drex.seen.at(-1)!.headers;
   assert.equal(h['x-nace-client'], `${manifest.name}/${manifest.version}`);
   assert.equal(h['user-agent'], `${manifest.name}/${manifest.version}`);
@@ -76,12 +76,12 @@ test('a second compaction does not show Drex, or ask it about, what the first on
   assert.doesNotMatch(r.compaction.summary, /DEAD line/);
 });
 
-test('past DREX_COMPACT_AT the cut is made between turns, keeping the last turn whole', async () => {
-  process.env.DREX_COMPACT_AT = '2000';
+test('past DREXPACTOR_AT the cut is made between turns, keeping the last turn whole', async () => {
+  process.env.DREXPACTOR_AT = '2000';
   const branch = [...entries.slice(0, 6), said('e7', 'assistant', [{ type: 'toolCall', id: 'x9', name: 'bash', arguments: { command: 'ls' } }]), said('e8', 'toolResult', [{ type: 'text', text: big('FRESH') }], { toolCallId: 'x9', toolName: 'bash' })];
   assert.equal(await handlers.turn_end({ outcome: 'completed', entries: [] }, context(1000, branch)), undefined);
   const r = await handlers.turn_end({ outcome: 'completed', entries: [] }, context(2500, branch));
-  delete process.env.DREX_COMPACT_AT;
+  delete process.env.DREXPACTOR_AT;
   const [draft] = r.entries;
   assert.equal(draft.type, 'compaction');
   assert.equal(draft.firstKeptEntryId, 'e7');

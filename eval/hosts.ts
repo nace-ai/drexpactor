@@ -5,7 +5,7 @@
  *   node eval/hosts.ts claude [--plain] [--model sonnet]
  *   node eval/hosts.ts codex  [--plain] [--at 40000]
  *
- * `--plain` runs the agent without drex-compact: its own compaction alone. Claude Code is compacted with `/compact`
+ * `--plain` runs the agent without drexpactor: its own compaction alone. Claude Code is compacted with `/compact`
  * between the reading and the questions; Codex compacts itself while it reads, past `--at` tokens. Both run under
  * the login the agent already has. Results go to .bench/live/. */
 import { spawn } from 'node:child_process';
@@ -67,13 +67,13 @@ if (host !== 'claude' && host !== 'codex') {
   console.error('usage: node eval/hosts.ts claude|codex [--plain]');
   process.exit(2);
 }
-const scratch = mkdtempSync(join(tmpdir(), `drex-compact-${host}-`));
+const scratch = mkdtempSync(join(tmpdir(), `drexpactor-${host}-`));
 const work = join(scratch, 'work');
 mkdirSync(work);
 for (const d of ['src', 'eval', 'pi']) cpSync(join(ROOT, d), join(work, d), { recursive: true });
 for (const key of ['live.ts', 'hosts.ts']) rmSync(join(work, 'eval', key)); // they hold these questions and their answers
 const home = join(scratch, 'home');
-const vars = { DREX_API_KEY: env('DREX_API_KEY'), DREX_COMPACT_HOME: home };
+const vars = { DREX_API_KEY: env('DREX_API_KEY'), DREXPACTOR_HOME: home };
 const gone = () => {
   for (const d of ['src', 'eval', 'pi']) renameSync(join(work, d), join(scratch, `gone-${d}`));
 };
@@ -100,10 +100,10 @@ if (host === 'claude') {
   cost(await step('read', 'claude', ['-p', READ, '--session-id', session, '--allowedTools', 'Read', 'Glob', ...base]));
   cost(await step('compact', 'claude', ['-p', '/compact', '--resume', session, ...base]));
   gone();
-  cost(await step('ask', 'claude', ['-p', ASK, '--resume', session, '--allowedTools', 'Write', 'Bash(drex-compact:*)', ...base]));
+  cost(await step('ask', 'claude', ['-p', ASK, '--resume', session, '--allowedTools', 'Write', 'Bash(drexpactor:*)', ...base]));
   transcript = find(join(homedir(), '.claude', 'projects'), (f) => f === `${session}.jsonl`);
 } else {
-  const hook = (more = '') => `[{${more}hooks=[{type="command",command=${JSON.stringify(`${JSON.stringify(join(ROOT, 'bin', 'drex-compact'))} hook`)},timeout=60}]}]`;
+  const hook = (more = '') => `[{${more}hooks=[{type="command",command=${JSON.stringify(`${JSON.stringify(join(ROOT, 'bin', 'drexpactor'))} hook`)},timeout=60}]}]`;
   const base = [
     '--skip-git-repo-check', '--json', '-c', 'sandbox_mode="workspace-write"',
     '-c', `model_auto_compact_token_limit=${flag('at', '40000')}`, '-c', 'model_reasoning_effort="low"', '-c', 'sandbox_workspace_write.network_access=true',
@@ -126,7 +126,7 @@ if (host === 'claude') {
 const lines = transcript ? records(transcript) : [];
 const { messages } = (host === 'claude' ? fromClaude : fromCodex)(lines);
 const calls = messages.flatMap((m) => (m.role === 'assistant' ? m.calls : []));
-const recalls = calls.map((c) => JSON.stringify(c.args)).filter((a) => /drex-compact\\?"? recall --session/.test(a));
+const recalls = calls.map((c) => JSON.stringify(c.args)).filter((a) => /drexpactor\\?"? recall --session/.test(a));
 const compactions = lines.filter((r) => r.subtype === 'compact_boundary' || r.type === 'compacted').length;
 // The file where it was asked for, or else what the agent wrote under that name wherever it had moved to.
 const written = calls.map((c) => c.args as any).filter((a) => typeof a?.content === 'string' && String(a.file_path).endsWith('ANSWERS.md')).at(-1)?.content ?? '';
@@ -135,7 +135,7 @@ const right = WANT.map((w, n) => (answers.split('\n').find((l) => l.trim().start
 const statePath = join(home, 'state', `${session}.json`);
 const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : undefined;
 // What the host itself recorded of the hook's words reaching the agent (the files read hold the same words).
-const said = (r: any): boolean => JSON.stringify(r).includes('drex-compact kept the whole earlier session');
+const said = (r: any): boolean => JSON.stringify(r).includes('drexpactor kept the whole earlier session');
 const handed = lines.filter((r) => (r.attachment?.type === 'hook_additional_context' || (r.payload?.type === 'message' && r.payload.role === 'developer')) && said(r)).length;
 const name = `host-${host}${plain ? '-plain' : ''}`;
 writeJson(join(BENCH, 'live', `${name}.json`), {

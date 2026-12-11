@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/** drex-compact for agents that run commands: the hook Claude Code and Codex call around their own compaction, and
+/** Drexpactor for agents that run commands: the hook Claude Code and Codex call around their own compaction, and
  * `recall` for the agent to get back what the compaction dropped.
  *
- *   drex-compact hook                               reads the hook's JSON from stdin
- *   drex-compact recall --session <id> "question"…  prints the passages of the earlier session that answer
+ *   drexpactor hook                               reads the hook's JSON from stdin
+ *   drexpactor recall --session <id> "question"…  prints the passages of the earlier session that answer
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +32,7 @@ const records = (path: string): any[] =>
 const statePath = (session: string): string => join(home(), 'state', `${session.replace(/[^\w.-]/g, '_')}.json`);
 /** The command as the agent can run it: Claude Code puts a plugin's `bin/` on its shell's PATH, Codex does not. */
 const self = (agent: string): string =>
-  agent === 'claude-code' && process.env.CLAUDE_PLUGIN_ROOT ? 'drex-compact' : JSON.stringify(join(fileURLToPath(new URL('..', import.meta.url)), 'bin', 'drex-compact'));
+  agent === 'claude-code' && process.env.CLAUDE_PLUGIN_ROOT ? 'drexpactor' : JSON.stringify(join(fileURLToPath(new URL('..', import.meta.url)), 'bin', 'drexpactor'));
 
 interface State {
   agent: string;
@@ -54,7 +54,7 @@ async function hook(): Promise<void> {
     if (!drex) return;
     const { messages, since } = AGENTS[agent](lines);
     const archive = writeArchive(session, messages);
-    const head = `After this compaction, drex-compact kept the whole earlier session in an archive: ${archive}\n` +
+    const head = `After this compaction, drexpactor kept the whole earlier session in an archive: ${archive}\n` +
       `To get an exact name, value, piece of code or output back, run: ${self(agent)} recall --session ${session} "your question"\n`;
     const state: State = { agent, transcript: input.transcript_path, evidence: head, archive };
     keep(statePath(session), JSON.stringify(state)); // the agent is told of recall whatever Drex answers next
@@ -72,7 +72,7 @@ async function recalled(args: string[]): Promise<void> {
   const at = args.indexOf('--session');
   const session = at >= 0 ? args[at + 1] : undefined;
   const questions = args.filter((a, n) => !(at >= 0 && (n === at || n === at + 1)));
-  if (!session || !questions.length) throw new Error('usage: drex-compact recall --session <id> "question" ["question" …]');
+  if (!session || !questions.length) throw new Error('usage: drexpactor recall --session <id> "question" ["question" …]');
   if (!existsSync(statePath(session))) throw new Error(`no compaction of session ${session} is recorded: nothing was cut from it`);
   const state: State = JSON.parse(readFileSync(statePath(session), 'utf8'));
   const drex = drexFromEnv(state.agent);
@@ -89,11 +89,11 @@ try {
   if (command === 'hook') await hook();
   else if (command === 'recall') await recalled(rest);
   else {
-    console.error('usage: drex-compact hook | drex-compact recall --session <id> "question"…');
+    console.error('usage: drexpactor hook | drexpactor recall --session <id> "question"…');
     process.exitCode = 2;
   }
 } catch (error) {
   // A hook that fails must not stop the agent's own compaction: say why on stderr and leave quietly.
-  console.error(`drex-compact: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`drexpactor: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = command === 'hook' ? 0 : 1;
 }

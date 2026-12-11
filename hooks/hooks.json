@@ -1,12 +1,12 @@
 {
-  "description": "drex-compact: before a compaction, archive the session and ask Drex what it will need again; after it, hand that to the agent with the recall command.",
+  "description": "Drexpactor: before a compaction, archive the session and ask Drex what it will need again; after it, hand that to the agent with the recall command.",
   "hooks": {
     "PreCompact": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/drex-compact\" hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/drexpactor\" hook",
             "timeout": 60
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/drex-compact\" hook",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/drexpactor\" hook",
             "timeout": 10
           }
         ]

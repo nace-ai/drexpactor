@@ -1,11 +1,11 @@
 {
-  "name": "drex-compact",
+  "name": "drexpactor",
   "interface": {
-    "displayName": "drex-compact"
+    "displayName": "Drexpactor"
   },
   "plugins": [
     {
-      "name": "drex-compact",
+      "name": "drexpactor",
       "source": {
         "source": "local",
         "path": "./"

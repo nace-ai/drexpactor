@@ -50,7 +50,7 @@ const truncate: Arm = async ({ prefix, budget }) => ({
   stats: { seconds: 0 },
 });
 
-/** Drex's cut, what drex-compact does in pi: tool outputs judged in 2,000-character pieces, the budget spent on them
+/** Drex's cut, what Drexpactor does in pi: tool outputs judged in 2,000-character pieces, the budget spent on them
  * by rank, and calls Drex finds dead dropped with their outputs. */
 const cut: Arm = async ({ prefix, budget }) => {
   const r = await prune(prefix, drex(), { budget, chunkChars: 2000, traces: 'drex' });

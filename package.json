@@ -1,5 +1,5 @@
 {
-  "name": "drex-compact",
+  "name": "drexpactor",
   "version": "0.1.0",
   "private": true,
   "description": "Context compaction for coding agents, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking. For pi, Claude Code and Codex.",
@@ -15,14 +15,14 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nace-ai/drex-compact.git"
+    "url": "git+https://github.com/nace-ai/drexpactor.git"
   },
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "bin": {
-    "drex-compact": "bin/drex-compact"
+    "drexpactor": "bin/drexpactor"
   },
   "pi": {
     "extensions": [

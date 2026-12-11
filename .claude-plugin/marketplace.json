@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "drex-compact",
+  "name": "drexpactor",
   "description": "Context compaction for coding agents, decided by Drex.",
   "owner": {
     "name": "Nace AI",
@@ -8,7 +8,7 @@
   },
   "plugins": [
     {
-      "name": "drex-compact",
+      "name": "drexpactor",
       "description": "Archive the session before a compaction, keep what Drex says will be needed again, recall the rest by asking.",
       "source": "./",
       "category": "development"
