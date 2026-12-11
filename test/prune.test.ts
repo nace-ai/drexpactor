@@ -67,3 +67,23 @@ test('the compacted messages read the same as the compacted text, and can be com
   const again = await prune(r.messages, fake(), { budget: 1500, tailShare: 0, traces: 'drex' });
   assert.ok(again.context.includes(big('LIVE')) && again.context.includes('Never edit src/generated.'));
 });
+
+test('with texts judged, a paragraph Drex would drop gives its room up and leaves a note', async () => {
+  const narrated: Message[] = [
+    session[0],
+    { role: 'assistant', text: `Let me look around first, ${'narrating '.repeat(40)}\n\nThe bug is the off-by-one in live.ts line 7, ${'a finding '.repeat(8)}`, calls: [] },
+    ...session.slice(1),
+  ];
+  const drex = {
+    usage: { requests: 0, inputTokens: 0, usd: 0, seconds: 0 },
+    async ask(state: string, questions: Record<string, Question>) {
+      return Object.fromEntries(Object.keys(questions).map((id) => {
+        const keep = id.startsWith('a') ? state.split(`[says ${id}]`)[1].split('\n[')[0].includes('finding') : false;
+        return [id, { type: 'choice', probabilities: id.startsWith('a') ? { keep: keep ? 0.9 : 0.1, drop: keep ? 0.1 : 0.9 } : { needed: 0.02, gist: 0.08, dead: 0.9 } }];
+      }));
+    },
+  } as unknown as Drex;
+  const r = await prune(narrated, drex, { budget: 260, tailShare: 0, texts: 'drex' });
+  assert.ok(r.context.includes('off-by-one in live.ts line 7') && !r.context.includes('Let me look around'));
+  assert.match(r.context, /\[assistant\] \[… cut; archive L\d+–\d+ …\]\n\nThe bug is/);
+});

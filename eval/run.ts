@@ -29,7 +29,8 @@ const ctxPath = (arm: string, id: string) => join(BENCH, 'ctx', arm, `${id}.json
 /** `--lookup` is the second protocol: the answering model may search the archived session. Its answers and grades
  * are kept apart from the first protocol's. */
 const lookup = has('lookup');
-const ansPath = (arm: string, id: string) => join(BENCH, lookup ? 'ans-lookup' : 'ans', arm, `${id}.json`);
+// `full` holds everything already, so it is answered once, without lookups, and is the reference in both.
+const ansPath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? 'ans-lookup' : 'ans', arm, `${id}.json`);
 const gradePath = (arm: string, id: string) => join(BENCH, lookup && arm !== 'full' ? 'grade-lookup' : 'grade', arm, `${id}.json`);
 
 // --- steps -------------------------------------------------------------------------------------------------------
@@ -119,33 +120,28 @@ function lookedUp(archive: string[], name: string, args: any): string {
   return out.length > 8000 ? out.slice(0, 8000) + '\n… cut at 8000 chars; ask for fewer lines' : out;
 }
 
-/** The questions answered with the archive to hand: up to MAX_ROUNDS of lookups, every round's tokens counted. */
-async function answerLookingUp(model: Model, c: Case, spec: string): Promise<void> {
-  const dest = ansPath(spec, c.id);
-  if (existsSync(dest) && readJson(dest).answers?.length === c.questions.length) return;
-  const ctx = readJson(ctxPath(spec, c.id));
-  const archive: string[] = (ctx.archive ?? sessionModule.readSession(loadPrefix(c)).archive).split('\n');
-  const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
-  const input: any[] = [
-    { role: 'developer', content: PROMPTS.BRIEF + LOOKUP_BRIEF },
-    { role: 'user', content: `<context>\n${ctx.context}\n</context>` },
-    { role: 'user', content: fill(LOOKUP_PROBE, { questions: listed }) },
-  ];
-  const out = { arm: spec, usd: 0, rounds: 0, lookups: 0, tokens_all_rounds: 0, probe_tokens: 0, answers: [] as string[] };
+const LOOKUP_CONTINUE = `The user now writes:
+
+<message>
+{message}
+</message>
+
+Continue the session from here, as you would in it. If your context lacks something you need for that, look it up in \
+the session archive first. Then write your reply to the user, and after it the tool calls you would make next, in \
+order, with their arguments. Apart from the archive's \`grep\` and \`read\`, tools cannot run here, so stop after \
+listing them. Do not mention this setup.`;
+
+/** One request answered with the archive to hand: up to MAX_ROUNDS of lookups, every round's tokens counted. */
+async function looking(model: Model, archive: string[], input: any[], o: { purpose: string; schema?: object; effort?: string }) {
+  const out = { usd: 0, rounds: 0, lookups: 0, tokens: 0, first: 0, text: '', json: undefined as any };
   for (let round = 1; ; round++) {
-    const r = await model.ask([], {
-      purpose: `lookup ${spec}`, input, tools: LOOKUP_TOOLS, toolChoice: round > MAX_ROUNDS ? 'none' : 'auto',
-      schema: answersSchema(c.questions.length), effort: 'low',
-    });
+    const r = await model.ask([], { ...o, input, tools: LOOKUP_TOOLS, toolChoice: round > MAX_ROUNDS ? 'none' : 'auto' } as never);
     out.usd += r.usd;
     out.rounds = round;
-    out.tokens_all_rounds += r.usage.input_tokens;
-    out.probe_tokens ||= r.usage.input_tokens;
+    out.tokens += r.usage.input_tokens;
+    out.first ||= r.usage.input_tokens;
     const calls = r.output.filter((i) => i.type === 'function_call');
-    if (!calls.length) {
-      out.answers = r.json.answers;
-      break;
-    }
+    if (!calls.length) return Object.assign(out, { text: r.text, json: r.json });
     input.push(...r.output);
     for (const call of calls) {
       out.lookups++;
@@ -158,8 +154,32 @@ async function answerLookingUp(model: Model, c: Case, spec: string): Promise<voi
       input.push({ type: 'function_call_output', call_id: call.call_id, output: result });
     }
   }
+}
+
+/** The second protocol: the questions, and the reply to the user's next message, with the archive to search. */
+async function answerLookingUp(model: Model, c: Case, spec: string, mode: string): Promise<void> {
+  const dest = ansPath(spec, c.id);
+  const out = existsSync(dest) ? readJson(dest) : { arm: spec, usd: 0 };
+  const ctx = readJson(ctxPath(spec, c.id));
+  const archive: string[] = (ctx.archive ?? sessionModule.readSession(loadPrefix(c)).archive).split('\n');
+  const head = [
+    { role: 'developer', content: PROMPTS.BRIEF + LOOKUP_BRIEF },
+    { role: 'user', content: `<context>\n${ctx.context}\n</context>` },
+  ];
+  if (mode !== 'reply' && out.answers?.length !== c.questions.length) {
+    const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
+    const r = await looking(model, archive, [...head, { role: 'user', content: fill(LOOKUP_PROBE, { questions: listed }) }], {
+      purpose: `lookup ${spec}`, schema: answersSchema(c.questions.length), effort: 'low',
+    });
+    Object.assign(out, { usd: out.usd + r.usd, rounds: r.rounds, lookups: r.lookups, tokens_all_rounds: r.tokens, probe_tokens: r.first, answers: r.json.answers });
+    console.log(`[${spec}] ${c.id}: ${r.lookups} lookups in ${r.rounds} rounds, $${r.usd.toFixed(3)}`);
+  }
+  if (mode !== 'probes' && out.reply === undefined) {
+    const r = await looking(model, archive, [...head, { role: 'user', content: fill(LOOKUP_CONTINUE, { message: c.message }) }], { purpose: `lookup reply ${spec}` });
+    Object.assign(out, { usd: out.usd + r.usd, reply: r.text, reply_usd: r.usd, reply_rounds: r.rounds, reply_lookups: r.lookups, reply_tokens_all_rounds: r.tokens, context_tokens: r.first });
+    console.log(`[${spec}] ${c.id}: reply after ${r.lookups} lookups, $${r.usd.toFixed(3)}`);
+  }
   writeJson(dest, out);
-  console.log(`[${spec}] ${c.id}: ${out.lookups} lookups in ${out.rounds} rounds, $${out.usd.toFixed(3)}`);
 }
 
 async function answer(): Promise<void> {
@@ -171,7 +191,7 @@ async function answer(): Promise<void> {
     parallel,
     async ({ c, spec }) => {
       if (!existsSync(ctxPath(spec, c.id))) throw new Error('not compacted yet');
-      if (lookup) return answerLookingUp(model, c, spec);
+      if (lookup) return answerLookingUp(model, c, spec, mode);
       const dest = ansPath(spec, c.id);
       const had = existsSync(dest) ? readJson(dest) : {};
       const { context } = readJson(ctxPath(spec, c.id));
@@ -219,12 +239,17 @@ async function judge(): Promise<void> {
     parallel,
     async (c) => {
       if (existsSync(judgePath(c.id))) return;
-      const have = arms.filter((a) => existsSync(ansPath(a, c.id)) && readJson(ansPath(a, c.id)).reply !== undefined);
+      // `--lookup-arm` names arms whose reply was made with the archive to search: they are judged with the rest.
+      const replies = new Map<string, string>();
+      for (const [name, path] of [...arms.map((a) => [a, join(BENCH, 'ans', a, `${c.id}.json`)]), ...list('lookup-arm').map((a) => [`${a}+lookup`, join(BENCH, 'ans-lookup', a, `${c.id}.json`)])]) {
+        if (existsSync(path) && readJson(path).reply !== undefined) replies.set(name, readJson(path).reply);
+      }
+      const have = [...replies.keys()];
       if (!have.includes('full') || have.length < 2) return console.log(`not judged ${c.id}: replies from ${have.join() || 'none'}`);
       const next = rng(c.id);
       const order = [...have].sort().map((a) => [next(), a] as const).sort((x, y) => x[0] - y[0]).map(([, a]) => a);
       const labels = order.map((_, n) => `C${n + 1}`);
-      const shown = order.map((a, i) => `<candidate ${labels[i]}>\n${readJson(ansPath(a, c.id)).reply}\n</candidate ${labels[i]}>`).join('\n\n');
+      const shown = order.map((a, i) => `<candidate ${labels[i]}>\n${replies.get(a)}\n</candidate ${labels[i]}>`).join('\n\n');
       const one = { type: 'object', additionalProperties: false, required: ['lapses', 'score'],
         properties: { lapses: { type: 'array', items: { type: 'string' } }, score: { type: 'integer', enum: [0, 1, 2, 3] } } };
       const schema = { type: 'object', additionalProperties: false, required: ['relevant', ...labels],
@@ -253,6 +278,37 @@ function judged(): void {
     console.log(
       `| ${arm} | ${mine.length} | ${mean(scores).toFixed(2)} | ${arm === 'full' ? '–' : interval(mine.map((r) => r[arm].score - r.full.score))} ` +
         `| ${((scores.filter((x) => x <= 1).length / scores.length) * 100).toFixed(0)}% |`,
+    );
+  }
+}
+
+/** Where each arm loses: questions right by the third of the history their answer is in and by the agent the
+ * session came from, and whether a missed answer's exact terms were cut from the context or were still in it. */
+function patterns(): void {
+  const picked = cases().filter((c) => existsSync(gradePath('full', c.id)));
+  const pct = (xs: boolean[]) => (xs.length ? `${((xs.filter(Boolean).length / xs.length) * 100).toFixed(0)}%` : '–');
+  console.log('| arm | part 1 (oldest) | part 2 | part 3 (newest) | Intern | Claude Code | pi | missed | of them: a term cut / every term still there |');
+  console.log('|---|---|---|---|---|---|---|---|---|');
+  for (const arm of arms) {
+    const rows: { part: number; source: string; right: boolean; cut: boolean }[] = [];
+    for (const c of picked) {
+      if (!existsSync(gradePath(arm, c.id)) || !existsSync(ctxPath(arm, c.id))) continue;
+      const full: string[] = readJson(gradePath('full', c.id)).grades;
+      const g: string[] = readJson(gradePath(arm, c.id)).grades;
+      const ctx: string = readJson(ctxPath(arm, c.id)).context.toLowerCase();
+      const whole = rendered(loadPrefix(c)).toLowerCase();
+      c.questions.forEach((q, n) => {
+        if (full[n] !== 'correct') return;
+        const terms = keyTerms(q.answer).filter((t) => whole.includes(t));
+        rows.push({ part: q.part, source: c.source, right: g[n] === 'correct', cut: terms.some((t) => !ctx.includes(t)) });
+      });
+    }
+    if (!rows.length) continue;
+    const of = (f: (r: (typeof rows)[0]) => boolean) => pct(rows.filter(f).map((r) => r.right));
+    const missed = rows.filter((r) => !r.right);
+    console.log(
+      `| ${arm} | ${of((r) => r.part === 1)} | ${of((r) => r.part === 2)} | ${of((r) => r.part === 3)} | ${of((r) => r.source === 'intern')} ` +
+        `| ${of((r) => r.source === 'claude')} | ${of((r) => r.source === 'pi')} | ${missed.length} of ${rows.length} | ${missed.filter((r) => r.cut).length} / ${missed.filter((r) => !r.cut).length} |`,
     );
   }
 }
@@ -425,7 +481,7 @@ function split(): void {
   console.log([...tune].join(' '));
 }
 
-const steps: Record<string, () => unknown> = { compact, answer, grade, judge, judged, report, parity, split, sizes, questions, diag };
+const steps: Record<string, () => unknown> = { compact, answer, grade, judge, judged, report, patterns, parity, split, sizes, questions, diag };
 if (!steps[step]) {
   console.log(`steps: ${Object.keys(steps).join(', ')}`);
   process.exit(1);

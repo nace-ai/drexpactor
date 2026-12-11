@@ -8,7 +8,7 @@
  * on disk for the agent to search ("MemoryTax", arXiv 2610.29823). Drex marks what in the index to look at first. */
 import type { ChoiceAnswer, Drex, NoulAnswer, Question } from './drex.ts';
 import { CHARS_PER_TOKEN, rendered, type Message } from './messages.ts';
-import { newest } from './prune.ts';
+import { STATEMENT, newest } from './prune.ts';
 import { readSession, type Item, type Session } from './session.ts';
 
 export interface BriefOptions {
@@ -27,10 +27,6 @@ export interface Fresh {
 }
 
 const LEAD = "A coding agent's context is being replaced by a brief for the work ahead. Its whole session is above, oldest first.";
-const STATEMENT: Record<string, string> = {
-  keep: 'It states something the rest of the work relies on: a decision or its reason, a constraint, a finding or its cause, an exact name or value, the plan, or what is done and what is left.',
-  drop: 'It narrates a step being taken, repeats something, is a pleasantry, or a later statement replaces it.',
-};
 
 const usersWords = (s: Session, before: number): string =>
   s.messages.flatMap((m, n) => (m.role === 'user' && m.own && n < before ? [`[user] ${m.text}`] : [])).join('\n');

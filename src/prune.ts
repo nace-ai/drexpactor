@@ -18,6 +18,9 @@ export interface PruneOptions {
   rank?: 'needed' | 'density' | 'recency';
   /** A call Drex calls dead leaves its one-line trace (`all`), or nothing but a count (`drex`). */
   traces?: 'all' | 'drex';
+  /** `drex`: the paragraphs of the agent's older texts are judged too, and those it would not keep give their
+   * room to outputs. `all` keeps every text whole. */
+  texts?: 'all' | 'drex';
   wording?: keyof typeof WORDINGS;
 }
 
@@ -36,6 +39,8 @@ const SMALL = 240;
 /** What a long tool input or, when nothing else gives, an old assistant text is shortened to. */
 const HEAD = 200;
 const EXCERPT = 300;
+/** About what a cut paragraph's note takes. */
+const NOTE = 60;
 
 export const WORDINGS = {
   v1: {
@@ -66,6 +71,12 @@ export const WORDINGS = {
     },
   },
 } as const;
+
+/** What makes a paragraph of the agent's own text worth carrying on. */
+export const STATEMENT: Record<string, string> = {
+  keep: 'It states something the rest of the work relies on: a decision or its reason, a constraint, a finding or its cause, an exact name or value, the plan, or what is done and what is left.',
+  drop: 'It narrates a step being taken, repeats something, is a pleasantry, or a later statement replaces it.',
+};
 
 /** The index of the first of the newest messages that fit `budget`: the replay bench's `truncate` keeps from there. */
 export const newest = (messages: Message[], budget: number): number => {
@@ -130,6 +141,23 @@ class Draft {
     return out.join('\n');
   }
 
+  /** An assistant text with the paragraphs Drex would not keep cut out, each run of them leaving one short note. */
+  private says(item: Item): string {
+    if (item.parts.every((p) => this.level(p.id) === 'whole')) return item.body;
+    const out: string[] = [];
+    for (let i = 0; i < item.parts.length; i++) {
+      if (this.level(item.parts[i].id) === 'whole') {
+        out.push(item.body.slice(item.parts[i].from, item.parts[i].to));
+        continue;
+      }
+      let j = i;
+      while (j + 1 < item.parts.length && this.level(item.parts[j + 1].id) !== 'whole') j++;
+      out.push(`[… cut; archive L${item.parts[i].archive[0]}–${item.parts[j].archive[1]} …]`);
+      i = j;
+    }
+    return out.join('\n\n');
+  }
+
   private call(item: Item): string {
     const head = `[tool_use: ${item.call!.name} `;
     if (this.level('c' + item.id.slice(1)) === 'whole') return head + item.body + ']';
@@ -167,7 +195,7 @@ class Draft {
           const text = items.find((i) => i.kind === 'text');
           const shown = text && this.shortened.has(text.id)
             ? `${m.text.slice(0, HEAD)}… (${m.text.length - HEAD} more chars; archive L${text.archive[0]}–${text.archive[1]})`
-            : m.text;
+            : text?.parts.length ? this.says(text) : m.text;
           sink.assistant(shown, kept);
         }
         calls.forEach(gone);
@@ -236,7 +264,7 @@ function stateFor(s: Session, intent: string | undefined, questionChars: number)
 
 export async function prune(messages: Message[], drex: Drex | undefined, o: PruneOptions): Promise<Pruned> {
   const started = performance.now();
-  const s = readSession(messages, o.chunkChars ?? Infinity);
+  const s = readSession(messages, o.chunkChars ?? Infinity, o.texts === 'drex');
   const tail = newest(messages, (o.tailShare ?? 0.25) * o.budget);
   const w = WORDINGS[o.wording ?? 'v1'];
   const against = o.intent ? ' Judge it against what the agent says it does next (at the top) and the session.' : '';
@@ -256,6 +284,14 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
     if (item.msg >= tail) continue;
     if (item.kind === 'call') d.pairs.set(item.id, { name: item.call!.name, units: [], keep: 1, gone: false, from: item.msg, to: item.msg });
     if (item.kind === 'result' && d.pairs.has(item.id)) d.pairs.get(item.id)!.to = item.msg;
+    if (item.kind === 'text') {
+      // A paragraph shorter than the note that would replace it is never worth cutting.
+      for (const part of item.parts.filter((p) => p.to - p.from > NOTE)) {
+        const unit: Unit = { id: part.id, item, part, size: part.to - part.from - NOTE, needed: 0, gist: 0, level: 'cut' };
+        d.units.set(part.id, unit);
+        questions[part.id] = { type: 'choice', instructions: `${w.lead} Judge statement ${part.id} of the agent (the text after "[says ${part.id}]"): does the agent need it once the session continues?${against}`, criteria: STATEMENT };
+      }
+    }
     if (item.body.length <= SMALL) continue;
     if (item.kind === 'call') {
       add({ id: 'c' + item.id.slice(1), item, size: item.body.length - HEAD }, `the input of tool call ${item.id} (the text after "[call ${item.id}]")`);
@@ -271,7 +307,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
     const answers = await drex!.ask(stateFor(s, o.intent, JSON.stringify(questions).length), questions);
     for (const [id, a] of Object.entries(answers)) {
       const p = a.type === 'noul' ? { needed: a.noul, gist: 0 } : ((a as ChoiceAnswer).probabilities ?? {});
-      Object.assign(d.units.get(id)!, { needed: p.needed ?? 0, gist: p.gist ?? 0 });
+      Object.assign(d.units.get(id)!, { needed: p.needed ?? p.keep ?? 0, gist: p.gist ?? 0 });
     }
     for (const pair of d.pairs.values()) {
       if (pair.units.length) pair.keep = Math.max(...pair.units.map((u) => u.needed + u.gist));
@@ -279,7 +315,10 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
     }
   }
 
-  // Everything asked about starts cut. If even that is over the budget, the least kept calls go, oldest first among
+  // A statement Drex would keep is never up for cutting; one it would drop comes back only if room is left over.
+  for (const u of d.units.values()) if (u.item.kind === 'text' && u.needed >= 0.5) u.level = 'whole';
+
+  // Everything else asked about starts cut. If even that is over the budget, the least kept calls go, oldest first among
   // equals, then old assistant texts keep their first lines only.
   const room = o.budget * CHARS_PER_TOKEN - HEADER.length;
   let context = d.render();
@@ -301,7 +340,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   // The budget is spent on the most needed first, then on excerpts of what was only gist.
   let size = context.length;
   const key = (u: Unit) => (rank === 'recency' ? u.item.msg : rank === 'density' ? u.needed / Math.sqrt(u.size) : u.needed);
-  const ranked = [...d.units.values()].sort((a, b) => key(b) - key(a) || b.item.msg - a.item.msg);
+  const ranked = [...d.units.values()].filter((u) => u.level === 'cut').sort((a, b) => key(b) - key(a) || b.item.msg - a.item.msg);
   const trace = (u: Unit) => (d.pairs.get(u.item.id)?.gone ? 2 * SMALL : 0);
   for (const u of ranked) {
     if (size + u.size + trace(u) > room) continue;
@@ -310,7 +349,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
     const pair = d.pairs.get(u.item.id);
     if (pair) pair.gone = false;
   }
-  for (const u of ranked.filter((x) => x.level === 'cut' && x.part && x.size > 3 * EXCERPT).sort((a, b) => b.needed + b.gist - a.needed - a.gist)) {
+  for (const u of ranked.filter((x) => x.level === 'cut' && x.item.kind === 'result' && x.part && x.size > 3 * EXCERPT).sort((a, b) => b.needed + b.gist - a.needed - a.gist)) {
     if (u.needed + u.gist < 0.5 || size + 2 * EXCERPT > room) break;
     if (d.pairs.get(u.item.id)?.gone) continue;
     u.level = 'excerpt';

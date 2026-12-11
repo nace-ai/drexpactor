@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { compact as fjcCompact, type Message as FjcMessage } from 'fast-jev-compaction';
 import { Drex } from '../src/drex.ts';
-import { rendered, type Message } from '../src/messages.ts';
+import { CHARS_PER_TOKEN, rendered, type Message } from '../src/messages.ts';
 import { newest, prune, type PruneOptions } from '../src/prune.ts';
 import { brief, fresh } from '../src/brief.ts';
 import { BENCH, REPLAY, allCases, env, loadPrefix, readJson, writeJson, type Case, type Model } from './lib.ts';
@@ -100,7 +100,8 @@ const fjc =
     }
     const stats = { seconds: (performance.now() - started) / 1000, drexUsd: d.usage.usd, drexTokens: d.usage.inputTokens, drexRequests: d.usage.requests, ...result?.stats };
     if (fallback || !result) {
-      const summary = await imported('main')(input);
+      // The host's own compaction: Intern's summary where the replay run has one, else the newest turns that fit.
+      const summary = await (input.c.source === 'intern' ? imported('main') : truncate)(input);
       return { context: summary.context, stats: { ...stats, llmUsd: summary.stats.llmUsd, fallback } };
     }
     const back: Message[] = result.messages.flatMap((m): Message[] => {
@@ -195,8 +196,26 @@ const twice =
     return { ...two, stats: { ...two.stats, firstCut: earlier.id, firstTokens: one.context.length / 3, llmUsd: ((one.stats.llmUsd as number) ?? 0) + ((two.stats.llmUsd as number) ?? 0) || undefined } };
   };
 
+/** Second round: notes the agent itself wrote (the `selfedit` arm's context, at most half the budget) on top of
+ * Drex's cut of the session, which gets the rest. Do written notes and kept evidence add up? */
+const hybrid =
+  (o: Options): Arm =>
+  async (input) => {
+    // `notes=brief` takes the brief the `briefv` arm had the model write, in place of the self-edited journal.
+    const from = String(o.notes ?? 'selfedit/35').replaceAll('/', '@').replaceAll('~', ':');
+    const path = from === 'brief' ? join(BENCH, 'llm', 'brief', `${input.c.id}.json`) : join(BENCH, 'ctx', from, `${input.c.id}.json`);
+    if (!existsSync(path)) throw new Error(`no ${from} notes for ${input.c.id}`);
+    const made = from === 'brief' ? { context: '\n' + readJson(path).text, stats: { llmUsd: readJson(path).usd } } : readJson(path);
+    const body: string = made.context.slice(made.context.indexOf('\n') + 1);
+    const cap = (input.budget * CHARS_PER_TOKEN) / 2;
+    const notes = 'Notes the agent itself kept of the session so far:\n' + (body.length > cap ? body.slice(0, cap) + '\n[… the notes are cut here …]' : body);
+    const r = await prune(input.prefix, drex(), { budget: input.budget - notes.length / CHARS_PER_TOKEN, chunkChars: 2000, traces: 'drex' });
+    return { context: `${notes}\n\n${r.context}`, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: made.stats.llmUsd, notesTokens: notes.length / CHARS_PER_TOKEN } as ArmOutput['stats'] };
+  };
+
 export const ARMS: Record<string, (o: Options) => Arm> = {
   twice,
+  hybrid,
   fjc,
   intent,
   brief: briefed(false),
