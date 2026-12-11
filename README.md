@@ -24,8 +24,8 @@ model call, and whatever it left out is gone. drex-compact makes two decisions i
 
 It runs in **pi**, **Claude Code** and **Codex**.
 
-[Quick start](#quick-start) · [What it scores](#what-it-scores) · [How it works](#how-it-works) ·
-[Settings](#settings) · [Limits](#limits) · [Support](#support)
+[Quick start](#quick-start) · [What it scores](#what-it-scores) · [Your own sessions](#test-it-on-your-own-sessions) ·
+[How it works](#how-it-works) · [Settings](#settings) · [Limits](#limits) · [Support](#support)
 
 ## Quick start
 
@@ -66,26 +66,30 @@ There is nothing else to set up. Work as usual; the next compaction is Drex's.
 
 ## What it scores
 
-Measured on real coding sessions that were held out while the method was tuned: 80 in all (Intern, Claude Code and
-pi), of which the 50 from Intern, Nace's agent, have the agent's own LLM summary to compare with. Each session is
-cut where the user is about to write, compacted, and the agent is asked 10 questions about the session that the
-full context answers right. The sessions are private. The method, every table and what was not checked are in
-[REPORT.md](REPORT.md).
+Measured on 80 real coding sessions (Intern, Claude Code and pi) that were held out while the method was tuned.
+Each is cut where the user is about to write and compacted, and the agent is asked 10 questions about the session
+that the whole session answers right. Every table and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
 
-**The cut against a summary**, on those 50 sessions, compacted to 35% of the window:
+**Against keeping the newest turns**, all 80 sessions:
+
+| | questions still answered at 35% of the window | at 15% |
+| --- | --- | --- |
+| Keep the newest turns | 77% | 59% |
+| **Drex's cut** | **90%** | **77%** |
+| The whole session | 100% | 100% |
+
+**Against the agent's own summary**, the 50 sessions from Intern, Nace's agent, at 35%:
 
 | | questions still answered | cost of a compaction | time |
 | --- | --- | --- | --- |
 | Keep the newest turns | 76% | none | none |
 | The agent's LLM summary | 86% | $0.20 | not recorded |
 | **Drex's cut** | **88%** | **$0.004** | **3.3 s** |
-| The whole session | 100% | | |
 
 The cut and the summary are level (the difference is within the interval). The cut costs a fiftieth, and it keeps
 the start of the session better: of questions about the oldest third, it answers 84% and the summary 70%.
 
-**With recall**, same sessions, compacted hard to 15% of the window. The agent may look things up before it
-answers:
+**With recall**, same sessions, compacted hard to 15%. The agent may look things up before it answers:
 
 | context | how it looks things up | questions answered | calls | tokens over all rounds |
 | --- | --- | --- | --- | --- |
@@ -94,19 +98,53 @@ answers:
 | Newest turns | **recall on Drex** | 97% | 2.1 | 55.0K |
 | **Drex's cut** | **recall on Drex** | **98%** | **1.7** | **47.0K** |
 
+**Against other approaches.** fast-jev-compaction on all 80 sessions, the other two on the 50 Intern sessions:
+
+| approach | questions answered | Drex's cut |
+| --- | --- | --- |
+| [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) on Jev. It picks its own size: 5.7K tokens, 6% of the window. | 59% | 58% at that size. Given a budget: 77% at 15%, 90% at 35%. |
+| [FreeHand](https://github.com/microsoft/FreeHand)-style self-edit: the agent rewrites its own transcript. Leaves 3.5K tokens; $0.23 and 51 s. | 79% | 88% at 35% (29.9K tokens); $0.004 and 3.3 s. |
+| Start fresh with a pointer to the old session ([MemoryTax](https://zedongpeng.com/memorytax/)), searched with grep and read. | 94% in 3.9 lookups | 98% with recall, in 1.7. |
+
 **In running agents.** One run each: a check that it works where it is installed, not a benchmark.
 
-- **pi.** Six real sessions of 113K to 180K tokens were opened in pi, compacted by the extension in 3.3 to 5.8
-  seconds, and asked their questions with `recall` as the only tool: 57 of 59 right at a 35% budget and 58 of 59 at
-  15%. The eval, on the same sessions without recall, scores the cut 54 and 44 of 59. In a fresh task that outgrew
-  its budget, the extension compacted between two turns in 1.2 seconds and the agent finished with every answer
-  right.
+- **pi.** Six real sessions of 113K to 180K tokens, compacted by the extension in 3.3 to 5.8 seconds and asked
+  their questions with `recall` as the only tool: 57 of 59 right at a 35% budget, 58 of 59 at 15%. In a fresh task
+  that outgrew its budget, the extension compacted between two turns in 1.2 seconds and every answer was right.
 - **Claude Code** (Sonnet). The agent read this repo's source, `/compact` ran, the files were taken away, and it
-  was asked for seven exact values out of them. With drex-compact: 7 of 7, in 8 tool calls, 7 of them `recall`.
-  Without: also 7 of 7, by grepping its own raw transcript, in 20 tool calls and almost four times the input
-  tokens.
-- **Codex.** The same task, with Codex compacting itself twice while it read. With drex-compact: 7 of 7, after one
-  `recall` and one search of the archive. Without: 2 of 7, and "unknown" for the rest.
+  was asked for seven exact values. With drex-compact: 7 of 7 in 8 tool calls. Without: 7 of 7 in 20 tool calls,
+  grepping its own transcript, at almost four times the input tokens.
+- **Codex.** The same task, with Codex compacting itself twice. With drex-compact: 7 of 7. Without: 2 of 7.
+
+### The sessions behind the numbers
+
+They are our own working sessions on our own repositories, so they stay private. What they are:
+
+- **100 cases from 81 sessions**: 70 from Intern, 15 from Claude Code, 15 from pi. Real work, not tasks written
+  for a benchmark. 40K to 179K tokens of history before the cut (median 86K), a median of 136 messages and 70 tool
+  results. Tool outputs are three quarters of the characters.
+- **One rule cuts every session**: before a message the user typed, with 40K to 180K tokens of history before it
+  and the agent at work after it, in the part never compacted before. Sessions are taken in hash order, none by
+  hand.
+- **1,000 questions, ten a case, written by a model** that sees the history and what the session went on to do. It
+  asks for what the later work relied on: constraints, decisions and their reasons, approaches ruled out, exact
+  names and values, errors and their causes. They fall evenly on the oldest, middle and newest third.
+- **20 cases to tune on, 80 held out** for the tables.
+
+The questions are model-written and the sessions are one team's. That is why the eval ships with the repo.
+
+### Test it on your own sessions
+
+The eval is in [`eval/`](eval/), and it runs on the sessions Claude Code, pi and Codex have left on your machine.
+fast-jev-compaction, FreeHand-style self-edit and the pointer are arms of it too, to run beside the cut.
+[eval/README.md](eval/README.md) is written for a coding agent to follow. Clone the repo, start your agent in it
+and say:
+
+> Read eval/README.md and run the eval on my sessions.
+
+It lists the sessions it would use and what the run costs (about $1 a session on OpenAI, a few cents on Drex)
+before anything leaves your machine. If your numbers differ from ours, we want to hear it in the
+[Nace Discord](https://discord.com/invite/nace-ai).
 
 ## How it works
 
@@ -145,11 +183,11 @@ These agents write their own summary and do not let a plugin replace it. drex-co
 $ drex-compact recall --session <id> "How much may the eval spend before it stops?"
 Recalled from the session archive for what is asked now, oldest first:
 
-[output t14.1 of Read {"file_path": "…/eval/lib.ts"}, its lines 1–32; archive L2026–2057]
+[output t13.1 of Read {"file_path": "…/eval/lib.ts"}, its lines 1–31; archive L1802–1832]
 …
-14	export const MODEL = 'gpt-6.1-sol';
-15	const PRICE = { input: 2.0, cache_write: 2.5, cache_read: 0.1, output: 10.0 }; // $/M, as the replay bench priced it
-16	export const SPEND_CAP_USD = Number(process.env.SPEND_CAP_USD ?? 300);
+14	export const MODEL = process.env.EVAL_MODEL ?? 'gpt-6.1-sol';
+15	const PRICE = { input: 2.0, cache_write: 2.5, cache_read: 0.1, output: 10.0 }; // $/M …
+16	export const SPEND_CAP_USD = Number(process.env.SPEND_CAP_USD ?? 20);
 …
 ```
 
@@ -178,8 +216,6 @@ written to `DREX_COMPACT_HOME` on your machine and nowhere else; delete the fold
 
 - **Claude Code and Codex keep their own summary.** drex-compact adds to it; it does not make their compaction
   cheaper or faster. Only in pi does the cut replace the summary.
-- **Compact late.** Cutting an already cut session a second time cost one to three points in the eval. Recall
-  covers what a cut drops; it does not make cutting often free.
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
 - **No Windows yet.** The command is a POSIX shell script.
@@ -189,7 +225,7 @@ written to `DREX_COMPACT_HOME` on your machine and nowhere else; delete the fold
 
 ```sh
 npm test                      # the three adapters against a stub Drex; no key, no network
-node eval/run.ts report ...   # the replay eval; see "Running it" in REPORT.md
+node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
 node eval/hosts.ts claude     # the hooks and recall in a running Claude Code; `codex` for Codex
 ```

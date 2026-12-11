@@ -30,9 +30,9 @@ const ASK =
   '"<number>. <answer>". Where you cannot get the exact answer, write "unknown" rather than guess.\n' +
   '1. In src/drex.ts, the exact value of MAX_QUESTIONS.\n2. In src/drex.ts, the HTTP status codes in RETRIED, ascending, comma-separated.\n' +
   '3. In src/messages.ts, the exact value of MESSAGE_OVERHEAD_CHARS.\n4. In src/prune.ts, the exact values of SMALL, HEAD and EXCERPT, in that order, comma-separated.\n' +
-  "5. In src/brief.ts, the default tailShare of the function brief.\n6. In eval/lib.ts, the exact value of SPEND_CAP_USD's default.\n" +
+  "5. In src/compact.ts, the exact value of TAIL_SHARE.\n6. In eval/lib.ts, the exact value of SPEND_CAP_USD's default.\n" +
   '7. In src/session.ts, the name of the function that cuts a body into pieces.';
-const WANT = ['512', '408, 429, 500, 502, 503, 529', '12', '240, 200, 300', '0.5', '300', 'pieces'];
+const WANT = ['512', '408, 429, 500, 502, 503, 529', '12', '240, 200, 300', '0.25', '20', 'pieces'];
 
 function run(command: string, argv: string[], cwd: string, extra: Record<string, string>): Promise<{ code: number | null; out: string; err: string; seconds: number }> {
   const started = performance.now();
@@ -63,6 +63,10 @@ const find = (dir: string, name: (f: string) => boolean): string | undefined => 
   }
 };
 
+if (host !== 'claude' && host !== 'codex') {
+  console.error('usage: node eval/hosts.ts claude|codex [--plain]');
+  process.exit(2);
+}
 const scratch = mkdtempSync(join(tmpdir(), `drex-compact-${host}-`));
 const work = join(scratch, 'work');
 mkdirSync(work);
@@ -98,7 +102,7 @@ if (host === 'claude') {
   gone();
   cost(await step('ask', 'claude', ['-p', ASK, '--resume', session, '--allowedTools', 'Write', 'Bash(drex-compact:*)', ...base]));
   transcript = find(join(homedir(), '.claude', 'projects'), (f) => f === `${session}.jsonl`);
-} else if (host === 'codex') {
+} else {
   const hook = (more = '') => `[{${more}hooks=[{type="command",command=${JSON.stringify(`${JSON.stringify(join(ROOT, 'bin', 'drex-compact'))} hook`)},timeout=60}]}]`;
   const base = [
     '--skip-git-repo-check', '--json', '-c', 'sandbox_mode="workspace-write"',
@@ -117,9 +121,6 @@ if (host === 'claude') {
   gone();
   await step('ask', 'codex', ['exec', 'resume', session, ...base, ASK]);
   transcript = find(join(homedir(), '.codex', 'sessions'), (f) => f.endsWith(`${session}.jsonl`));
-} else {
-  console.error('usage: node eval/hosts.ts claude|codex [--plain]');
-  process.exit(2);
 }
 
 const lines = transcript ? records(transcript) : [];

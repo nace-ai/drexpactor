@@ -167,7 +167,7 @@ async function replay(): Promise<void> {
   // Only the questions the full session answers right count, as in the report.
   let right = 0, scored = 0, calls = 0, n = 0;
   const pct = Math.round(Number(keep) * 100);
-  const cut: Record<string, [number, number]> = { [`spans:traces=drex@${pct}`]: [0, 0], [`truncate@${pct}`]: [0, 0] };
+  const cut: Record<string, [number, number]> = { [`cut@${pct}`]: [0, 0], [`truncate@${pct}`]: [0, 0] };
   for (const c of cases) {
     const out = join(OUT, `replay-${c.id}@${keep}.json`);
     if (!existsSync(out)) continue;
@@ -197,7 +197,7 @@ async function task(): Promise<void> {
     `Only when you have read them all, write ANSWERS.md with the answers to these, each on its own line as "<number>. <answer>":\n` +
     `1. In src/drex.ts, the exact value of MAX_QUESTIONS.\n2. In src/drex.ts, the HTTP status codes in RETRIED, ascending, comma-separated.\n` +
     `3. In src/messages.ts, the exact value of MESSAGE_OVERHEAD_CHARS.\n4. In src/prune.ts, the exact values of SMALL, HEAD and EXCERPT, in that order, comma-separated.\n` +
-    `5. In src/brief.ts, the default tailShare of the function brief.\n6. In eval/lib.ts, the exact value of SPEND_CAP_USD's default.\n7. In src/session.ts, the name of the function that cuts a body into pieces.`;
+    `5. In src/compact.ts, the exact value of TAIL_SHARE.\n6. In eval/lib.ts, the exact value of SPEND_CAP_USD's default.\n7. In src/session.ts, the name of the function that cuts a body into pieces.`;
   try {
     const started = performance.now();
     await pi.prompt(ask);
@@ -208,7 +208,7 @@ async function task(): Promise<void> {
     const recalls = pi.events.filter((e) => e.type === 'tool_execution_start' && e.toolName === 'recall');
     const reads = pi.events.filter((e) => e.type === 'tool_execution_start' && e.toolName === 'read');
     const answers = existsSync(join(scratch, 'ANSWERS.md')) ? readFileSync(join(scratch, 'ANSWERS.md'), 'utf8') : '';
-    const want = ['512', '408, 429, 500, 502, 503, 529', '12', '240, 200, 300', '0.5', '300', 'pieces'];
+    const want = ['512', '408, 429, 500, 502, 503, 529', '12', '240, 200, 300', '0.25', '20', 'pieces'];
     const got = want.map((w, n) => {
       const line = answers.split('\n').find((l) => l.trim().startsWith(`${n + 1}.`)) ?? '';
       return line.replace(/\s+/g, '').includes(w.replace(/\s+/g, ''));

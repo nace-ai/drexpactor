@@ -1,19 +1,19 @@
 /** What every step of the eval shares: where things are, the cases, the answering model and what it has cost. */
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromIntern, rendered, tokens, type Message } from '../src/messages.ts';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BENCH = join(ROOT, '.bench');
-/** The replay bench's cases (NAC-2039), read and never written. */
-export const REPLAY = process.env.REPLAY_DIR ?? '/Users/work/nace/worktrees/intern-compact-bench/.bench/replay';
+/** Our own Intern cases and Intern's summaries of them, which the published numbers include: a folder read and
+ * never written. Not set, the eval runs on the cases `eval/newcases.ts` builds under .bench. */
+export const REPLAY = process.env.REPLAY_DIR ?? '';
 export const PROMPTS: Record<string, string> = JSON.parse(readFileSync(join(ROOT, 'eval/prompts.json'), 'utf8'));
-export const MODEL = 'gpt-6.1-sol';
-const PRICE = { input: 2.0, cache_write: 2.5, cache_read: 0.1, output: 10.0 }; // $/M, as the replay bench priced it
-export const SPEND_CAP_USD = Number(process.env.SPEND_CAP_USD ?? 300);
+export const MODEL = process.env.EVAL_MODEL ?? 'gpt-6.1-sol';
+const PRICE = { input: 2.0, cache_write: 2.5, cache_read: 0.1, output: 10.0 }; // $/M for the default model; another model is counted at these prices too
+export const SPEND_CAP_USD = Number(process.env.SPEND_CAP_USD ?? 20);
 
 export const fill = (template: string, values: Record<string, string>): string =>
   template.replace(/\{(\w+)\}/g, (whole, key) => (key in values ? values[key] : whole));
@@ -26,11 +26,7 @@ export function writeJson(path: string, value: unknown): void {
 
 export function env(name: string): string {
   if (process.env[name]) return process.env[name]!;
-  const file = join(homedir(), 'nace/intern/.env');
-  for (const line of existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []) {
-    if (line.startsWith(name + '=')) return line.slice(name.length + 1).trim().replace(/^['"]|['"]$/g, '');
-  }
-  throw new Error(`no ${name} in the environment or ${file}`);
+  throw new Fatal(`${name} is not set: export it, or run node with --env-file=<file>`);
 }
 
 // --- cases -------------------------------------------------------------------------------------------------------
@@ -45,7 +41,7 @@ export interface Question {
 export interface Case {
   id: string;
   dir: string;
-  source: 'intern' | 'claude' | 'pi';
+  source: 'intern' | 'claude' | 'pi' | 'codex';
   session: string;
   cut: number;
   tokens: number;
@@ -65,7 +61,7 @@ function caseAt(dir: string, id: string, source: Case['source']): Case {
 export function allCases(): Case[] {
   const found: Case[] = [];
   for (const [root, source] of [[join(REPLAY, 'cases'), 'intern'], [join(BENCH, 'cases'), 'new']] as const) {
-    if (!existsSync(root)) continue;
+    if ((source === 'intern' && !REPLAY) || !existsSync(root)) continue;
     for (const id of readdirSync(root).sort()) {
       if (existsSync(join(root, id, 'case.json'))) found.push(caseAt(join(root, id), id, source as Case['source']));
     }
@@ -102,7 +98,7 @@ export function selectCases(split: string, only?: string[]): Case[] {
 
 export function loadPrefix(c: Case): Message[] {
   const lines = readFileSync(join(c.dir, 'prefix.jsonl'), 'utf8').split('\n').filter((l) => l.trim());
-  const intern = c.dir.startsWith(REPLAY);
+  const intern = REPLAY !== '' && c.dir.startsWith(REPLAY);
   return lines.map((l) => (intern ? fromIntern(JSON.parse(l)) : JSON.parse(l))).filter(Boolean) as Message[];
 }
 
@@ -304,7 +300,7 @@ export function interval(diffs: number[], digits = 2): string {
 
 // --- the questions' writer ---------------------------------------------------------------------------------------
 
-/** The history in three parts by size, for the questions' writer to spread them (the replay bench's `parts`). */
+/** The history in three parts by size, for the questions' writer to spread them. */
 export function parts(messages: Message[]): string {
   const total = messages.reduce((n, m) => n + tokens(m), 0);
   const out: Message[][] = [[], [], []];

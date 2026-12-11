@@ -1,4 +1,4 @@
-/** The reference arm `selfedit`: FreeHand's mechanism (microsoft/FreeHand). The agent's journal is a file, the agent
+/** `selfedit`: FreeHand's mechanism (https://github.com/microsoft/FreeHand). The agent's journal is a file, the agent
  * is told it may remove, shorten or reorganize anything in it, and what it leaves is its context. No decision model.
  *
  * FreeHand's agent edits whenever it likes while it works; a replayed session can only be asked at the cut. Its shell
