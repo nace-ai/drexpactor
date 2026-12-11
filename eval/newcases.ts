@@ -1,5 +1,5 @@
-/** Cases from the sessions of the coding agents on this machine (Claude Code, pi, Codex), cut by the replay bench's
- * rule and given questions by its writer. `node eval/newcases.ts [--want 15] [--only text] [--dry]`: `--want` is
+/** Cases from the sessions of the coding agents on this machine (Claude Code, pi, Codex), cut by one rule
+ * and given questions by a model. `node eval/newcases.ts [--want 15] [--only text] [--dry]`: `--want` is
  * per agent, `--only` keeps the sessions whose project or file path holds the text, and `--dry` lists the sessions
  * it would take without sending anything. The cases stay under .bench, out of git. */
 import { createHash } from 'node:crypto';
@@ -10,7 +10,7 @@ import { rendered, tokens, type Message, type ToolCall } from '../src/messages.t
 import { fromCodex } from '../src/hosts/codex.ts';
 import { BENCH, Model, PROMPTS, QUESTIONS, fill, parts, pool, spent, writeJson } from './lib.ts';
 
-// The replay bench's constants (replay.py).
+// The rule's constants, the same our Intern cases were cut by.
 const CUT = [40_000, 180_000], AIM = 100_000, FILL = 0.75, OVERHEAD = 3_500, FUTURE_CHARS = 60_000;
 const IMAGE_CHARS = 4_500; // an image counted as 1,500 tokens
 const MIN_BYTES = 250_000;
@@ -106,7 +106,7 @@ function codex(file: string): { messages: Message[]; project: string } {
   return { messages: fromCodex(first < 0 ? records : records.slice(0, first)).messages, project };
 }
 
-/** The replay bench's `cuts`: before a message of the user's own, with enough history before and work after. */
+/** Where a session may be cut: before a message of the user's own, with enough history before and work after. */
 function cuts(messages: Message[]): { at: number; size: number }[] {
   const found: { at: number; size: number }[] = [];
   let total = 0;
@@ -119,7 +119,7 @@ function cuts(messages: Message[]): { at: number; size: number }[] {
   return found;
 }
 
-/** `rendered` with long outputs showing only their two ends, as the replay bench shows the future. */
+/** `rendered` with long outputs showing only their two ends, to show the questions' writer what came next. */
 const shortened = (messages: Message[], shown: number): Message[] =>
   messages.map((m) => (m.role === 'tool' && m.text.length > shown ? { ...m, text: `${m.text.slice(0, shown / 2)}\n…\n${m.text.slice(-shown / 2)}` } : m));
 

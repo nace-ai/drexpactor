@@ -1,8 +1,8 @@
 # Run the eval on your own sessions
 
-The numbers in the [README](../README.md#what-it-scores) and in [REPORT.md](../REPORT.md) were measured on private
-sessions, which cannot be handed out. What made them is all in this folder, and it runs on the sessions your own
-coding agents have left on your machine: Claude Code, pi and Codex.
+The numbers in [RESULTS.md](RESULTS.md) were measured on private sessions, which cannot be handed out. What made
+them is in this folder, and it runs on the sessions your own coding agents have left on your machine: Claude Code,
+pi and Codex.
 
 **This page is written for a coding agent.** Clone the repo, start your agent in it and say:
 
@@ -50,7 +50,8 @@ and tell them:
   and $0.07 on Drex. The eval stops when OpenAI spend reaches `SPEND_CAP_USD`, 20 by default; set it to what the
   user agrees to.
 - **Where to check this.** The only hosts called are `api.openai.com` (in `eval/lib.ts`, which also holds the
-  spend cap) and `console.nace.ai` (in `src/drex.ts`).
+  spend cap) and `console.nace.ai` (in `src/drex.ts`). One optional arm, `fjc:on=jev`, also sends the session to
+  Jev's API (`api.typesafe.ai`): ask before running it.
 - **How to leave sessions out.** `--only <text>` keeps the sessions whose project or file path contains the text.
   `--want <n>` is how many to take from each agent.
 
@@ -86,7 +87,7 @@ node eval/run.ts questions          # five more questions a case: ten in all, as
 ### 3. Compact, answer, grade
 
 ```sh
-ARMS="full,truncate@35,spans:traces=drex@35,truncate@15,spans:traces=drex@15"
+ARMS="full,truncate@35,cut@35,truncate@15,cut@15"
 node eval/run.ts compact --arm "$ARMS"
 node eval/run.ts answer  --arm "$ARMS"
 node eval/run.ts grade   --arm "$ARMS"
@@ -97,19 +98,20 @@ node eval/run.ts report  --arm "$ARMS"
 | --- | --- |
 | `full` | the whole history: the reference |
 | `truncate@35` | the newest turns that fit in 35% of the window |
-| `spans:traces=drex@35` | **Drex's cut** at 35%: what drex-compact does |
-| `truncate@15`, `spans:traces=drex@15` | the same two at 15% |
+| `cut@35` | **Drex's cut** at 35%: what drex-compact does |
+| `truncate@15`, `cut@15` | the same two at 15% |
 
 ### 4. With recall
 
 The same questions from the 15% contexts, with the old session in reach. `--tool recall` gives the model
 drex-compact's `recall`. `--lookup` gives it `grep` and `read` over the archived session, which is what an agent
-has without it.
+has without it. `--tool words` is `recall` with a word search in Drex's place: the control for whether Drex or the tool
+makes the difference.
 
 ```sh
-node eval/run.ts answer --tool recall --arm "truncate@15,spans:traces=drex@15"
-node eval/run.ts grade  --tool recall --arm "truncate@15,spans:traces=drex@15"
-node eval/run.ts report --tool recall --arm "full,truncate@15,spans:traces=drex@15" --vs truncate@15
+node eval/run.ts answer --tool recall --arm "truncate@15,cut@15"
+node eval/run.ts grade  --tool recall --arm "truncate@15,cut@15"
+node eval/run.ts report --tool recall --arm "full,truncate@15,cut@15" --vs truncate@15
 
 node eval/run.ts answer --lookup --arm "truncate@15"
 node eval/run.ts grade  --lookup --arm "truncate@15"
@@ -119,7 +121,7 @@ node eval/run.ts report --lookup --arm "full,truncate@15" --vs truncate@15
 ### 5. Where the cut loses
 
 ```sh
-node eval/run.ts patterns --arm "truncate@35,spans:traces=drex@35,truncate@15,spans:traces=drex@15"
+node eval/run.ts patterns --arm "truncate@35,cut@35,truncate@15,cut@15"
 ```
 
 Questions right by the third of the history the answer sits in (part 1 is the oldest) and by agent, and for the
@@ -195,24 +197,22 @@ What our numbers have that this run does not: 70 of our 100 cases are sessions o
 also give the agent's own LLM summary to compare with. For Claude Code, pi and Codex sessions there is no stored
 summary of the same history, so this eval has no summary arm for them.
 
-## More arms
+## Other approaches
 
-An arm is `name:option=value+option=value@percent`. These run on any sessions:
+Three published approaches are arms too, to run beside the cut on the same sessions. An arm is
+`name:option=value@percent`.
 
-| arm | what it is |
-| --- | --- |
-| `skeleton@35` | every message and a one-line trace of every call, newest outputs; no Drex |
-| `prune@35` | Drex's cut with each tool output judged whole |
-| `brief@35` | the agent's own paragraphs, picked by Drex, in place of the history |
-| `pointer@15`, `fresh@15` | the newest turns and an index of the archived session; `fresh` has Drex star the calls |
-| `fjc` | `fast-jev-compaction` as published, with Drex as its asker |
-| `spans:traces=drex+like=fjc` | Drex's cut at the size `fjc` came to, case by case; compact `fjc` before it, in a command of its own |
-| `recall@10` | the 15% cut of step 3 plus the pieces Drex picks for the questions; it sees the questions, so compare it with step 4 and not with step 3 |
+| arm | approach | needs |
+| --- | --- | --- |
+| `fjc:on=jev` | [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) 0.4.1 as published, asking Jev. It has no size target: it cuts to what it finds needed. | `JEV_API_KEY`. Plain `fjc` runs the same code with Drex answering. |
+| `cut:like=fjc~on=jev` | Drex's cut at the size `fjc:on=jev` came to, case by case. | `fjc:on=jev` compacted first, in a command of its own. |
+| `selfedit@35` | [FreeHand](https://github.com/microsoft/FreeHand)-style self-edit: the agent rewrites its own transcript with a shell, under FreeHand's prompt. FreeHand edits at any time; here it is asked once, at the cut. | macOS (the shell is sandboxed). About $0.23 and a minute a case. |
+| `pointer@15` | Start fresh with a pointer: no compaction, only the user's words, an index of the old session and the newest turns, with the session on disk to search. After [MemoryTax](https://zedongpeng.com/memorytax/). | Run it with `--lookup` too: searching is the point. |
 
-`briefv`, `hybrid:notes=brief` and `distilled` add a brief the model writes ($0.10 to $0.20 a case); we ran them
-on Intern sessions only. `selfedit` and plain `hybrid` run a sandboxed shell and need macOS. The `intern-*` arms
-are Intern's own summaries and exist only for Intern cases. [REPORT.md](../REPORT.md) describes every arm and
-what it scored.
+Run them as in step 3, for example `--arm "fjc:on=jev"` then `--arm "cut:like=fjc~on=jev"`.
+
+Two arms in our tables need our own data and do not run on yours: `intern-main` (Intern's stored LLM summary) and
+`twice:of=cut@35` (a session cut in two places).
 
 ## In a running agent
 

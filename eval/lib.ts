@@ -7,7 +7,7 @@ import { fromIntern, rendered, tokens, type Message } from '../src/messages.ts';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BENCH = join(ROOT, '.bench');
-/** A second set of cases, in the layout of the Intern replay bench the published numbers were made on, read and
+/** Our own Intern cases and Intern's summaries of them, which the published numbers include: a folder read and
  * never written. Not set, the eval runs on the cases `eval/newcases.ts` builds under .bench. */
 export const REPLAY = process.env.REPLAY_DIR ?? '';
 export const PROMPTS: Record<string, string> = JSON.parse(readFileSync(join(ROOT, 'eval/prompts.json'), 'utf8'));
@@ -300,7 +300,7 @@ export function interval(diffs: number[], digits = 2): string {
 
 // --- the questions' writer ---------------------------------------------------------------------------------------
 
-/** The history in three parts by size, for the questions' writer to spread them (the replay bench's `parts`). */
+/** The history in three parts by size, for the questions' writer to spread them. */
 export function parts(messages: Message[]): string {
   const total = messages.reduce((n, m) => n + tokens(m), 0);
   const out: Message[][] = [[], [], []];

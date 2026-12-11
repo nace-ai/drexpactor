@@ -3,9 +3,8 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pyLen, rendered, tokens, type Message } from '../src/messages.ts';
-import * as sessionModule from '../src/session.ts';
-import { newest } from '../src/prune.ts';
+import { rendered } from '../src/messages.ts';
+import { readSession } from '../src/session.ts';
 import { parseArm, type ArmOutput } from './arms.ts';
 import { Drex } from '../src/drex.ts';
 import { recall } from '../src/recall.ts';
@@ -142,17 +141,6 @@ function lookedUp(archive: string[], name: string, args: any): string {
   return out.length > 8000 ? out.slice(0, 8000) + '\n… cut at 8000 chars; ask for fewer lines' : out;
 }
 
-const LOOKUP_CONTINUE = `The user now writes:
-
-<message>
-{message}
-</message>
-
-Continue the session from here, as you would in it. If your context lacks something you need for that, look it up in \
-the session archive first. Then write your reply to the user, and after it the tool calls you would make next, in \
-order, with their arguments. Apart from the archive's {own}, tools cannot run here, so stop after \
-listing them. Do not mention this setup.`;
-
 /** One request answered with the archive to hand: up to MAX_ROUNDS of lookups, every round's tokens counted. */
 async function looking(model: Model, look: (name: string, args: any) => Promise<string>, input: any[], o: { purpose: string; schema?: object; effort?: string }) {
   const out = { usd: 0, rounds: 0, lookups: 0, tokens: 0, first: 0, text: '', json: undefined as any };
@@ -178,12 +166,12 @@ async function looking(model: Model, look: (name: string, args: any) => Promise<
   }
 }
 
-/** The second protocol: the questions, and the reply to the user's next message, with the archive to search. */
-async function answerLookingUp(model: Model, c: Case, spec: string, mode: string): Promise<void> {
+/** The second protocol: the questions, with the archive to search. */
+async function answerLookingUp(model: Model, c: Case, spec: string): Promise<void> {
   const dest = ansPath(spec, c.id);
   const out = existsSync(dest) ? readJson(dest) : { arm: spec, usd: 0 };
   const ctx = readJson(ctxPath(spec, c.id));
-  const archive: string[] = (ctx.archive ?? sessionModule.readSession(loadPrefix(c)).archive).split('\n');
+  const archive: string[] = (ctx.archive ?? readSession(loadPrefix(c)).archive).split('\n');
   const head = [
     { role: 'developer', content: PROMPTS.BRIEF + (tool ? RECALL_BRIEF : LOOKUP_BRIEF) },
     { role: 'user', content: `<context>\n${ctx.context}\n</context>` },
@@ -199,7 +187,7 @@ async function answerLookingUp(model: Model, c: Case, spec: string, mode: string
     drexUsd += r.stats.drexUsd ?? 0;
     return r.text || 'The archive holds nothing more that answers these.';
   };
-  if (mode !== 'reply' && out.answers?.length !== c.questions.length) {
+  if (out.answers?.length !== c.questions.length) {
     const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
     const r = await looking(model, look, [...head, { role: 'user', content: fill(LOOKUP_PROBE, { questions: listed }) }], {
       purpose: `lookup ${spec}`, schema: answersSchema(c.questions.length), effort: 'low',
@@ -208,114 +196,33 @@ async function answerLookingUp(model: Model, c: Case, spec: string, mode: string
     if (drexUsd) appendFileSync(join(BENCH, 'drex-spend.jsonl'), JSON.stringify({ arm: `${protocol} ${spec}`, id: c.id, usd: drexUsd }) + '\n');
     console.log(`[${spec}] ${c.id}: ${r.lookups} lookups in ${r.rounds} rounds, $${r.usd.toFixed(3)}`);
   }
-  if (mode !== 'probes' && out.reply === undefined) {
-    const r = await looking(model, look, [...head, { role: 'user', content: fill(LOOKUP_CONTINUE, { message: c.message, own: tool ? '`recall`' : '`grep` and `read`' }) }], { purpose: `lookup reply ${spec}` });
-    Object.assign(out, { usd: out.usd + r.usd, reply: r.text, reply_usd: r.usd, reply_rounds: r.rounds, reply_lookups: r.lookups, reply_tokens_all_rounds: r.tokens, context_tokens: r.first });
-    console.log(`[${spec}] ${c.id}: reply after ${r.lookups} lookups, $${r.usd.toFixed(3)}`);
-  }
   writeJson(dest, out);
 }
 
 async function answer(): Promise<void> {
   const model = new Model(parallel);
-  const mode = flag('mode', 'probes');
   const jobs = cases().flatMap((c) => arms.map((spec) => ({ c, spec })));
   await pool(
     jobs,
     parallel,
     async ({ c, spec }) => {
       if (!existsSync(ctxPath(spec, c.id))) throw new Error('not compacted yet');
-      if (lookup) return answerLookingUp(model, c, spec, mode);
+      if (lookup) return answerLookingUp(model, c, spec);
       const dest = ansPath(spec, c.id);
-      const had = existsSync(dest) ? readJson(dest) : {};
+      const out = { arm: spec, usd: 0, ...(existsSync(dest) ? readJson(dest) : {}) };
+      if (out.answers?.length === c.questions.length) return;
       const { context } = readJson(ctxPath(spec, c.id));
-      const head: [string, string][] = [['developer', PROMPTS.BRIEF], ['user', `<context>\n${context}\n</context>`]];
-      const key = createHash('sha1').update(`${c.id}/${spec}`).digest('hex').slice(0, 16);
-      const out = { arm: spec, context_chars: context.length, usd: 0, ...had };
-      const theirs = REPLAY_ARM[spec] && c.source === 'intern' ? join(REPLAY, 'out', REPLAY_ARM[spec], `${c.id}.json`) : '';
-      if (mode !== 'probes' && out.reply === undefined && theirs && existsSync(theirs)) {
-        // The replay run answered this very context with this prompt and model: its reply is used, not paid for again.
-        Object.assign(out, { reply: readJson(theirs).reply, reply_from: 'replay run' });
-      }
-      if (mode !== 'probes' && out.reply === undefined) {
-        const r = await model.ask([...head, ['user', fill(PROMPTS.CONTINUE, { message: c.message })]], {
-          purpose: `reply ${spec}`, cacheKey: key,
-        });
-        Object.assign(out, { reply: r.text, context_tokens: r.usage.input_tokens, usd: out.usd + r.usd });
-      }
-      if (mode !== 'reply' && out.answers?.length !== c.questions.length) {
-        const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
-        const r = await model.ask([...head, ['user', fill(PROMPTS.PROBE, { questions: listed })]], {
-          purpose: `probe ${spec}`, cacheKey: key, schema: answersSchema(c.questions.length), effort: 'low',
-        });
-        Object.assign(out, { answers: r.json.answers, probe_tokens: r.usage.input_tokens, usd: out.usd + r.usd,
-                             cached: r.usage.input_tokens_details?.cached_tokens ?? 0 });
-      }
-      writeJson(dest, out);
-      console.log(`[${spec}] ${c.id}: ${Math.round((out.probe_tokens ?? out.context_tokens) / 1000)}K context`);
+      const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
+      const r = await model.ask(
+        [['developer', PROMPTS.BRIEF], ['user', `<context>\n${context}\n</context>`], ['user', fill(PROMPTS.PROBE, { questions: listed })]],
+        { purpose: `probe ${spec}`, cacheKey: createHash('sha1').update(`${c.id}/${spec}`).digest('hex').slice(0, 16), schema: answersSchema(c.questions.length), effort: 'low' },
+      );
+      writeJson(dest, { ...out, context_chars: context.length, answers: r.json.answers, probe_tokens: r.usage.input_tokens, usd: out.usd + r.usd });
+      console.log(`[${spec}] ${c.id}: ${Math.round(r.usage.input_tokens / 1000)}K context`);
     },
     (j) => `${j.spec} ${j.c.id}`,
   );
   console.log(`spent $${spent().toFixed(2)} so far`);
-}
-
-/** The arms whose context is, character for character, one the replay run already replied from. */
-const REPLAY_ARM: Record<string, string> = { full: 'full', 'truncate@35': 'truncate', 'intern-main': 'main', 'intern-main15': 'main15' };
-
-const judgePath = (id: string) => join(BENCH, 'judge', flag('tag', 'final'), `${id}.json`);
-
-/** The next step: every arm's reply to the user's next message, scored 0-3 against what really happened next by a
- * judge that reads the whole history and does not know which arm wrote which (the replay bench's judge). */
-async function judge(): Promise<void> {
-  const model = new Model(parallel);
-  await pool(
-    cases(),
-    parallel,
-    async (c) => {
-      if (existsSync(judgePath(c.id))) return;
-      // `--lookup-arm` names arms whose reply was made with the archive to search (grep and read), `--recall-arm`
-      // those made with the `recall` tool: they are judged with the rest.
-      const replies = new Map<string, string>();
-      for (const [name, path] of [...arms.map((a) => [a, join(BENCH, 'ans', a, `${c.id}.json`)]), ...list('lookup-arm').map((a) => [`${a}+lookup`, join(BENCH, 'ans-lookup', a, `${c.id}.json`)]),
-        ...list('recall-arm').map((a) => [`${a}+recall`, join(BENCH, 'ans-tool-recall', a, `${c.id}.json`)])]) {
-        if (existsSync(path) && readJson(path).reply !== undefined) replies.set(name, readJson(path).reply);
-      }
-      const have = [...replies.keys()];
-      if (!have.includes('full') || have.length < 2) return console.log(`not judged ${c.id}: replies from ${have.join() || 'none'}`);
-      const next = rng(c.id);
-      const order = [...have].sort().map((a) => [next(), a] as const).sort((x, y) => x[0] - y[0]).map(([, a]) => a);
-      const labels = order.map((_, n) => `C${n + 1}`);
-      const shown = order.map((a, i) => `<candidate ${labels[i]}>\n${replies.get(a)}\n</candidate ${labels[i]}>`).join('\n\n');
-      const one = { type: 'object', additionalProperties: false, required: ['lapses', 'score'],
-        properties: { lapses: { type: 'array', items: { type: 'string' } }, score: { type: 'integer', enum: [0, 1, 2, 3] } } };
-      const schema = { type: 'object', additionalProperties: false, required: ['relevant', ...labels],
-        properties: { relevant: { type: 'array', items: { type: 'string' } }, ...Object.fromEntries(labels.map((l) => [l, one])) } };
-      const r = await model.ask(
-        [['user', fill(PROMPTS.JUDGE, { prefix: rendered(loadPrefix(c)), message: c.message, future: c.future, candidates: shown })]],
-        { purpose: 'judge', schema, effort: 'high' },
-      );
-      writeJson(judgePath(c.id), { relevant: r.json.relevant, usd: r.usd, arms: Object.fromEntries(order.map((a, i) => [a, r.json[labels[i]]])) });
-      console.log(`judged ${c.id}: ${order.length} arms, $${r.usd.toFixed(3)}`);
-    },
-    (c) => c.id,
-  );
-  console.log(`spent $${spent().toFixed(2)} so far`);
-}
-
-function judged(): void {
-  const rows = cases().filter((c) => existsSync(judgePath(c.id))).map((c) => readJson(judgePath(c.id)).arms as Record<string, { score: number; lapses: string[] }>);
-  console.log(`${SPLIT}: ${rows.length} cases judged`);
-  console.log('| arm | cases | next step (0-3) | vs full [95% CI] | lapse (≤1) |');
-  console.log('|---|---|---|---|---|');
-  for (const arm of arms) {
-    const mine = rows.filter((r) => r[arm]);
-    if (!mine.length) continue;
-    const scores = mine.map((r) => r[arm].score);
-    console.log(
-      `| ${arm} | ${mine.length} | ${mean(scores).toFixed(2)} | ${arm === 'full' ? '–' : interval(mine.map((r) => r[arm].score - r.full.score))} ` +
-        `| ${((scores.filter((x) => x <= 1).length / scores.length) * 100).toFixed(0)}% |`,
-    );
-  }
 }
 
 /** Where each arm loses: questions right by the third of the history their answer is in and by the agent the
@@ -420,22 +327,6 @@ function report(): void {
   console.log(`\nspent $${spent().toFixed(2)} so far on the model, $${onDrex.toFixed(2)} on Drex`);
 }
 
-/** The renderer and `truncate` against the replay run: the contexts must be the same length, character for character. */
-function parity(): void {
-  let off = 0;
-  for (const c of allCases().filter((x) => x.source === 'intern')) {
-    for (const name of ['full', 'truncate']) {
-      const old = readJson(join(REPLAY, 'out', name, `${c.id}.json`)).context_chars;
-      const prefix = loadPrefix(c);
-      const { arm } = parseArm(name);
-      arm({ c, prefix, budget: 0.35 * c.window, share: 0.35, model: undefined as never }).then((o) => {
-        if (pyLen(o.context) !== old) console.log(`${name} ${c.id}: ${pyLen(o.context)} here, ${old} there`), off++;
-      });
-    }
-  }
-  setTimeout(() => console.log(off ? `${off} differ` : 'full and truncate match the replay run on every case'), 3000);
-}
-
 /** Five more questions a case, written as the first five were and told not to repeat them. */
 async function questions(): Promise<void> {
   const model = new Model(parallel);
@@ -458,60 +349,6 @@ async function questions(): Promise<void> {
   console.log(`spent $${spent().toFixed(2)} so far`);
 }
 
-/** Where the questions' answers live in a session, and whether an arm's ranking finds them: signals, not scores. */
-function diag(): void {
-  const { readSession } = sessionModule;
-  const where = { text: 0, tail: 0, input: 0, output: 0, nowhere: 0 };
-  const aucs: Record<string, number[]> = {};
-  let terms = 0;
-  for (const c of cases()) {
-    const prefix = loadPrefix(c);
-    let s = readSession(prefix, Infinity);
-    const tail = newest(prefix, 0.25 * 0.35 * c.window);
-    const low = (x: string) => x.toLowerCase();
-    const text = low(s.items.filter((i) => i.kind === 'user' || i.kind === 'text').map((i) => i.body).join('\n'));
-    const recent = low(s.items.filter((i) => i.msg >= tail).map((i) => i.body).join('\n'));
-    const inputs = low(s.items.filter((i) => i.kind === 'call').map((i) => i.body).join('\n'));
-    const outputs = low(s.items.filter((i) => i.kind === 'result').map((i) => i.body).join('\n'));
-    const wanted = new Set<string>();
-    for (const q of c.questions) {
-      for (const t of keyTerms(q.answer)) {
-        terms++;
-        if (text.includes(t)) where.text++;
-        else if (recent.includes(t)) where.tail++;
-        else if (inputs.includes(t)) where.input++, wanted.add(t);
-        else if (outputs.includes(t)) where.output++, wanted.add(t);
-        else where.nowhere++;
-      }
-    }
-    for (const spec of arms) {
-      if (!existsSync(ctxPath(spec, c.id))) continue;
-      const ctx = readJson(ctxPath(spec, c.id));
-      const d: Record<string, { needed: number; gist: number; msg: number }> = ctx.decisions ?? {};
-      if (Array.isArray(d)) continue;
-      s = readSession(prefix, ctx.stats.chunkChars || Infinity);
-      const unitText = (id: string): string => {
-        if (id.startsWith('c')) return s.items.find((i) => i.kind === 'call' && i.id === 't' + id.slice(1))!.body;
-        const item = s.byId.get(id.split('.')[0])!;
-        const part = item.parts.find((p) => p.id === id)!;
-        return item.body.slice(part.from, part.to);
-      };
-      const rows = Object.entries(d).map(([id, u]) => ({ ...u, gold: [...wanted].some((t) => low(unitText(id)).includes(t)) }));
-      const gold = rows.filter((r) => r.gold), rest = rows.filter((r) => !r.gold);
-      if (!gold.length || !rest.length) continue;
-      const auc = (key: (r: (typeof rows)[0]) => number) =>
-        mean(gold.flatMap((g) => rest.map((r) => (key(g) > key(r) ? 1 : key(g) === key(r) ? 0.5 : 0))));
-      (aucs[`${spec} needed`] ??= []).push(auc((r) => r.needed));
-      (aucs[`${spec} needed+gist`] ??= []).push(auc((r) => r.needed + r.gist));
-      (aucs[`${spec} recency`] ??= []).push(auc((r) => r.msg));
-    }
-  }
-  const pct = (n: number) => `${((n / terms) * 100).toFixed(0)}%`;
-  console.log(`${terms} key terms of the reference answers: ${pct(where.text)} in user or assistant text, ${pct(where.tail)} only in the newest messages, ` +
-    `${pct(where.input)} only in older tool inputs, ${pct(where.output)} only in older tool outputs, ${pct(where.nowhere)} not in the session as written`);
-  for (const [name, xs] of Object.entries(aucs)) console.log(`AUC ${name}: ${mean(xs).toFixed(3)} over ${xs.length} cases`);
-}
-
 function split(): void {
   const all = allCases();
   const tune = tuningIds(all);
@@ -519,7 +356,7 @@ function split(): void {
   console.log([...tune].join(' '));
 }
 
-const steps: Record<string, () => unknown> = { compact, answer, grade, judge, judged, report, patterns, parity, split, sizes, questions, diag };
+const steps: Record<string, () => unknown> = { compact, answer, grade, report, patterns, questions, split, sizes };
 if (!steps[step]) {
   console.log(`steps: ${Object.keys(steps).join(', ')}`);
   process.exit(1);

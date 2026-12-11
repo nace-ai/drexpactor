@@ -87,7 +87,7 @@ export const STATEMENT: Record<string, string> = {
   drop: 'It narrates a step being taken, repeats something, is a pleasantry, or a later statement replaces it.',
 };
 
-/** The index of the first of the newest messages that fit `budget`: the replay bench's `truncate` keeps from there. */
+/** The index of the first of the newest messages that fit `budget`: keeping the newest turns starts there. */
 export const newest = (messages: Message[], budget: number): number => {
   let total = 0, first = messages.length;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -217,7 +217,7 @@ class Draft {
     flush();
   }
 
-  /** The compacted context as one text, as the replay bench shows a session; `end` stops it before that message. */
+  /** The compacted context as one text, as `rendered` shows a session; `end` stops it before that message. */
   render(end = Infinity): string {
     const lines: string[] = [];
     this.walk({

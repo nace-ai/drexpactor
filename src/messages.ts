@@ -60,7 +60,7 @@ export const textTokens = (s: string): number => s.length / CHARS_PER_TOKEN;
 
 export const callLine = (c: ToolCall): string => `[tool_use: ${c.name} ${pyJson(c.args)}]`;
 
-/** The messages as one text, the way the replay bench shows a session to its answering model. */
+/** The messages as one text, the way the eval shows a session to its answering model. */
 export function rendered(messages: Message[]): string {
   const lines: string[] = [];
   for (const m of messages) {
