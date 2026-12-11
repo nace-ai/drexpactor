@@ -385,7 +385,7 @@ agent ran once with drex-compact and once without.
 | Claude Code, Sonnet | `/compact`, once | 7 of 7; 8 tool calls, 7 of them recall; 196K input tokens over the requests | 7 of 7; 20 tool calls, grep and Read over its own transcript file; 755K input tokens |
 | Codex, low reasoning | its own, twice while reading | 7 of 7; one recall call and one search of the archive | 2 of 7; "unknown" for the other five |
 
-Both hooks ran in both agents, and what the second one hands back reached the agent whole (7,578 and 6,948
+Both hooks ran in both agents, and what the second one hands back reached the agent whole (8,020 and 6,948
 characters). Claude Code's summary names the session's transcript file, which is how the agent without
 drex-compact found the values; Codex's compaction leaves nothing to search.
 
