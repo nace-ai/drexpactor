@@ -47,3 +47,10 @@ test('statements are the paragraphs of an assistant text, each under its own id'
   assert.deepEqual(a.parts.map((p) => p.lines), [[1, 2], [5, 5], [7, 7]]);
   assert.ok(s.archive.includes('[says a1.2]\nSecond.'));
 });
+
+test('a data URL in the state is set apart, so Drex does not take the state for media', async () => {
+  const { readable } = await import('../src/drex.ts');
+  assert.equal(readable('<img src="data:image/png;base64,iVBOR">'), '<img src="data :image/png;base64,iVBOR">');
+  assert.equal(readable('data:application/pdf;base64,JVBERi0 and data:image/...;base64,<bytes>'), 'data :application/pdf;base64,JVBERi0 and data :image/...;base64,<bytes>');
+  assert.equal(readable('metadata: image/png; the data: 5'), 'metadata: image/png; the data: 5');
+});

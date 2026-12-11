@@ -41,6 +41,10 @@ export interface DrexOptions {
   parallel?: number;
 }
 
+/** Drex takes a state that holds a data URL (`data:image/png;base64,…`) for media and refuses the whole request.
+ * Sessions quote such URLs in tool outputs, so in what Drex reads their colon is set apart. */
+export const readable = (state: string): string => state.replace(/data:(?=[a-z]+\/[\w.+-]*[;,])/gi, 'data :');
+
 export class Drex {
   usage = { requests: 0, inputTokens: 0, usd: 0, seconds: 0 };
   private url: string;
@@ -54,7 +58,8 @@ export class Drex {
   }
 
   /** Every question answered about the one state, in as many requests as the limits need, side by side. */
-  async ask(state: string | object, questions: Record<string, Question>): Promise<Record<string, Answer>> {
+  async ask(given: string | object, questions: Record<string, Question>): Promise<Record<string, Answer>> {
+    const state = typeof given === 'string' ? readable(given) : JSON.parse(readable(JSON.stringify(given)));
     const stateTokens = drexTokens((typeof state === 'string' ? state : JSON.stringify(state)).length);
     const batches: [string, Question][][] = [[]];
     let size = stateTokens;
