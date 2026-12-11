@@ -1,0 +1,302 @@
+/** Budgeted pruning: Drex reads the whole session, outputs included, and says what the work ahead still needs;
+ * the most needed stays word for word until the budget is spent, and the rest leaves a note saying where it is. */
+import { MAX_REQUEST_TOKENS, drexTokens, type ChoiceAnswer, type Drex, type Question } from './drex.ts';
+import { CHARS_PER_TOKEN, tokens, type Message } from './messages.ts';
+import { readSession, type Item, type Part, type Session } from './session.ts';
+
+export interface PruneOptions {
+  /** What the compacted context may hold, in tokens of `CHARS_PER_TOKEN` characters. */
+  budget: number;
+  /** Judge outputs in pieces of about this many characters; `Infinity` judges each output whole. */
+  chunkChars?: number;
+  /** The share of the budget given to the newest messages, kept whole whatever Drex says. */
+  tailShare?: number;
+  /** What the agent itself says it does next and still needs; without it Drex reads that off the session's end. */
+  intent?: string;
+  /** What the budget is spent on first: what Drex says is most needed, that per character, or (asking nothing)
+   * the newest. */
+  rank?: 'needed' | 'density' | 'recency';
+  /** A call Drex calls dead leaves its one-line trace (`all`), or nothing but a count (`drex`). */
+  traces?: 'all' | 'drex';
+  wording?: keyof typeof WORDINGS;
+}
+
+export interface Pruned {
+  context: string;
+  archive: string;
+  stats: Record<string, number>;
+  /** Per unit asked about: Drex's probabilities and what became of it. */
+  decisions: Record<string, { needed: number; gist: number; level: string; size: number; msg: number }>;
+}
+
+/** An output or a long input shorter than this is never cut: its note would save nothing. */
+const SMALL = 240;
+/** What a long tool input or, when nothing else gives, an old assistant text is shortened to. */
+const HEAD = 200;
+const EXCERPT = 300;
+
+export const WORDINGS = {
+  v1: {
+    lead: "A coding agent's context is being compacted to save room. Its whole session is above, oldest first.",
+    ask: 'once the session continues, how much of it does the agent still need to have in front of it?',
+    criteria: {
+      needed:
+        'Its exact text: it holds code, data, names, values or an error that the remaining work has to read, quote, change or check, and nothing later in the session repeats them.',
+      gist: 'Only that it happened and roughly what it showed: its important facts are restated later in the session, by the agent or in a newer output.',
+      dead: 'Nothing: a dead end, a duplicate, superseded by a newer output of the same thing, routine success output, or already fully used.',
+    },
+  },
+} as const;
+
+/** The index of the first of the newest messages that fit `budget`: the replay bench's `truncate` keeps from there. */
+export const newest = (messages: Message[], budget: number): number => {
+  let total = 0, first = messages.length;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (total + tokens(messages[i]) > budget) break;
+    total += tokens(messages[i]);
+    first = i;
+  }
+  while (first < messages.length && messages[first].role === 'tool') first++; // no result without the call it answers
+  return first;
+};
+
+/** A unit Drex is asked about: a piece of an output, or a long tool input. */
+interface Unit {
+  id: string;
+  item: Item;
+  part?: Part;
+  size: number;
+  needed: number;
+  gist: number;
+  level: 'cut' | 'excerpt' | 'whole';
+}
+
+/** A tool call with its output: what goes when Drex calls it dead, leaving a count. */
+interface Pair {
+  name: string;
+  units: Unit[];
+  /** How likely anything of it matters still: the most any of its units is needed or gist. */
+  keep: number;
+  gone: boolean;
+  from: number;
+  to: number;
+}
+
+class Draft {
+  units = new Map<string, Unit>();
+  pairs = new Map<string, Pair>();
+  shortened = new Set<string>();
+  s: Session;
+  constructor(s: Session) {
+    this.s = s;
+  }
+
+  private level = (id: string): Unit['level'] => this.units.get(id)?.level ?? 'whole';
+
+  private result(item: Item): string {
+    if (item.parts.every((p) => this.level(p.id) === 'whole')) return item.body;
+    const out: string[] = [];
+    for (let i = 0; i < item.parts.length; ) {
+      const state = this.level(item.parts[i].id);
+      let j = i;
+      while (state !== 'excerpt' && j + 1 < item.parts.length && this.level(item.parts[j + 1].id) === state) j++;
+      const [a, b] = [item.parts[i], item.parts[j]];
+      const text = item.body.slice(a.from, b.to).replace(/\n$/, '');
+      const cut = (chars: number) => `[… lines ${a.lines[0]}–${b.lines[1]} omitted (${chars} chars); archive L${a.archive[0]}–${b.archive[1]} …]`;
+      if (state === 'whole' || (state === 'excerpt' && text.length <= 3 * EXCERPT)) out.push(text);
+      else if (state === 'cut') out.push(cut(text.length));
+      else out.push(text.slice(0, EXCERPT), cut(text.length - 2 * EXCERPT), text.slice(-EXCERPT));
+      i = j + 1;
+    }
+    return out.join('\n');
+  }
+
+  private call(item: Item): string {
+    const head = `[tool_use: ${item.call!.name} `;
+    if (this.level('c' + item.id.slice(1)) === 'whole') return head + item.body + ']';
+    return `${head}${item.body.slice(0, HEAD)}… (${item.body.length - HEAD} more chars; archive L${item.archive[0]}–${item.archive[1]})]`;
+  }
+
+  /** The compacted context, as the replay bench shows a session; cut things are notes, dead calls a count. */
+  render(): string {
+    const lines: string[] = [];
+    let run: { names: Map<string, number>; from: number; to: number } | undefined;
+    const flush = () => {
+      if (!run) return;
+      const n = [...run.names.values()].reduce((a, b) => a + b, 0);
+      const names = [...run.names].map(([name, k]) => (k > 1 ? `${name} ×${k}` : name)).join(', ');
+      lines.push(`[… ${n} tool call${n > 1 ? 's' : ''} omitted (${names}); archive L${run.from}–${run.to} …]`);
+      run = undefined;
+    };
+    const gone = (item: Item): boolean => {
+      const pair = this.pairs.get(item.id);
+      if (!pair?.gone) return false;
+      run ??= { names: new Map(), from: item.archive[0], to: item.archive[1] };
+      run.to = Math.max(run.to, item.archive[1]);
+      if (item.kind === 'call') run.names.set(pair.name, (run.names.get(pair.name) ?? 0) + 1);
+      return true;
+    };
+    this.s.messages.forEach((m, n) => {
+      const items = this.s.of[n];
+      if (m.role === 'user') {
+        flush();
+        lines.push(`[user] ${m.text}`);
+      } else if (m.role === 'assistant') {
+        const calls = items.filter((i) => i.kind === 'call');
+        const kept = calls.filter((i) => !this.pairs.get(i.id)?.gone);
+        if (m.text.trim() || kept.length || !calls.length) {
+          flush();
+          const text = items.find((i) => i.kind === 'text');
+          const shown = text && this.shortened.has(text.id)
+            ? `${m.text.slice(0, HEAD)}… (${m.text.length - HEAD} more chars; archive L${text.archive[0]}–${text.archive[1]})`
+            : m.text;
+          lines.push(`[assistant] ${shown}${kept.map((i) => '\n' + this.call(i)).join('')}`);
+        }
+        calls.forEach(gone);
+      } else if (!gone(items[0])) {
+        flush();
+        lines.push(`[tool_result] ${this.result(items[0])}`);
+      }
+    });
+    flush();
+    return lines.join('\n');
+  }
+}
+
+const HEADER =
+  'The session so far, compacted: tool outputs and long tool inputs the work no longer needs were cut. A note in ' +
+  'square brackets marks each cut and gives its lines in the session archive, where the full text still is.\n';
+
+/** The session as Drex reads it; when it is over Drex's request limit, the longest pieces show their two ends. */
+function stateFor(s: Session, intent: string | undefined, questionChars: number): string {
+  const head = intent ? `<what the agent says it does next>\n${intent}\n</what the agent says it does next>\n\n` : '';
+  const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(questionChars + head.length)) * 3;
+  if (s.archive.length <= room) return head + s.archive;
+  const all = s.archive.split('\n');
+  for (const cap of [20_000, 8_000, 3_000, 1_200, 500]) {
+    const lines: string[] = [];
+    let at = 0;
+    for (const item of s.items) {
+      for (const p of item.kind === 'result' ? item.parts : []) {
+        const text = item.body.slice(p.from, p.to);
+        if (text.length <= cap) continue;
+        lines.push(...all.slice(at, p.archive[0] - 1), text.slice(0, cap / 2), `[… ${text.length - cap} chars not shown …]`, text.slice(-cap / 2));
+        at = p.archive[1];
+      }
+    }
+    lines.push(...all.slice(at));
+    const state = head + lines.join('\n');
+    if (state.length <= room) return state;
+  }
+  throw new Error('the session does not fit a Drex request even with its outputs cut to their ends');
+}
+
+export async function prune(messages: Message[], drex: Drex | undefined, o: PruneOptions): Promise<Pruned> {
+  const started = performance.now();
+  const s = readSession(messages, o.chunkChars ?? Infinity);
+  const tail = newest(messages, (o.tailShare ?? 0.25) * o.budget);
+  const w = WORDINGS[o.wording ?? 'v1'];
+  const against = o.intent ? ' Judge it against what the agent says it does next (at the top) and the session.' : '';
+  const rank = o.rank ?? 'needed';
+  const d = new Draft(s);
+
+  const questions: Record<string, Question> = {};
+  const add = (unit: Omit<Unit, 'needed' | 'gist' | 'level'>, what: string) => {
+    const whole: Unit = { ...unit, needed: 0, gist: 0, level: 'cut' };
+    d.units.set(unit.id, whole);
+    d.pairs.get(unit.item.id)?.units.push(whole);
+    questions[unit.id] = { type: 'choice', instructions: `${w.lead} Judge ${what}: ${w.ask}${against}`, criteria: w.criteria };
+  };
+  for (const item of s.items) {
+    if (item.msg >= tail) continue;
+    if (item.kind === 'call') d.pairs.set(item.id, { name: item.call!.name, units: [], keep: 1, gone: false, from: item.msg, to: item.msg });
+    if (item.kind === 'result' && d.pairs.has(item.id)) d.pairs.get(item.id)!.to = item.msg;
+    if (item.body.length <= SMALL) continue;
+    if (item.kind === 'call') {
+      add({ id: 'c' + item.id.slice(1), item, size: item.body.length - HEAD }, `the input of tool call ${item.id} (the text after "[call ${item.id}]")`);
+    } else if (item.kind === 'result') {
+      for (const part of item.parts) {
+        add({ id: part.id, item, part, size: part.to - part.from }, item.parts.length > 1 ? `part ${part.id} of tool output ${item.id}` : `tool output ${item.id}`);
+      }
+    }
+  }
+
+  const before = drex ? { ...drex.usage } : undefined;
+  if (rank !== 'recency' && Object.keys(questions).length) {
+    const answers = await drex!.ask(stateFor(s, o.intent, JSON.stringify(questions).length), questions);
+    for (const [id, a] of Object.entries(answers)) {
+      const p = (a as ChoiceAnswer).probabilities ?? {};
+      Object.assign(d.units.get(id)!, { needed: p.needed ?? 0, gist: p.gist ?? 0 });
+    }
+    for (const pair of d.pairs.values()) {
+      if (pair.units.length) pair.keep = Math.max(...pair.units.map((u) => u.needed + u.gist));
+      pair.gone = o.traces === 'drex' && pair.keep < 0.5;
+    }
+  }
+
+  // Everything asked about starts cut. If even that is over the budget, the least kept calls go, oldest first among
+  // equals, then old assistant texts keep their first lines only.
+  const room = o.budget * CHARS_PER_TOKEN - HEADER.length;
+  let context = d.render();
+  const skeleton = context.length;
+  const pairs = [...d.pairs.values()].sort((a, b) => a.keep - b.keep || a.from - b.from);
+  for (const pair of pairs) {
+    if (context.length <= room) break;
+    if (pair.gone) continue;
+    pair.gone = true;
+    context = d.render();
+  }
+  for (const item of s.items) {
+    if (context.length <= room) break;
+    if (item.kind !== 'text' || item.msg >= tail || item.body.length <= SMALL) continue;
+    d.shortened.add(item.id);
+    context = d.render();
+  }
+
+  // The budget is spent on the most needed first, then on excerpts of what was only gist.
+  let size = context.length;
+  const key = (u: Unit) => (rank === 'recency' ? u.item.msg : rank === 'density' ? u.needed / Math.sqrt(u.size) : u.needed);
+  const ranked = [...d.units.values()].sort((a, b) => key(b) - key(a) || b.item.msg - a.item.msg);
+  const trace = (u: Unit) => (d.pairs.get(u.item.id)?.gone ? 2 * SMALL : 0);
+  for (const u of ranked) {
+    if (size + u.size + trace(u) > room) continue;
+    size += u.size + trace(u);
+    u.level = 'whole';
+    const pair = d.pairs.get(u.item.id);
+    if (pair) pair.gone = false;
+  }
+  for (const u of ranked.filter((x) => x.level === 'cut' && x.part && x.size > 3 * EXCERPT).sort((a, b) => b.needed + b.gist - a.needed - a.gist)) {
+    if (u.needed + u.gist < 0.5 || size + 2 * EXCERPT > room) break;
+    if (d.pairs.get(u.item.id)?.gone) continue;
+    u.level = 'excerpt';
+    size += 2 * EXCERPT;
+  }
+  context = d.render();
+  for (let i = ranked.length - 1; i >= 0 && context.length > room; i--) {
+    if (ranked[i].level === 'cut') continue;
+    ranked[i].level = 'cut'; // the sizes above were estimates: give back the least needed until it fits
+    context = d.render();
+  }
+
+  const all = [...d.units.values()];
+  return {
+    context: HEADER + context,
+    archive: s.archive,
+    decisions: Object.fromEntries(all.map((u) => [u.id, { needed: u.needed, gist: u.gist, level: u.level, size: u.size, msg: u.item.msg }])),
+    stats: {
+      seconds: (performance.now() - started) / 1000,
+      drexUsd: drex && before ? drex.usage.usd - before.usd : 0,
+      drexTokens: drex && before ? drex.usage.inputTokens - before.inputTokens : 0,
+      drexRequests: drex && before ? drex.usage.requests - before.requests : 0,
+      units: all.length,
+      whole: all.filter((u) => u.level === 'whole').length,
+      excerpt: all.filter((u) => u.level === 'excerpt').length,
+      cut: all.filter((u) => u.level === 'cut').length,
+      gone: [...d.pairs.values()].filter((p) => p.gone).length,
+      shortened: d.shortened.size,
+      skeletonShare: skeleton / room,
+      overBudget: Number(context.length > room),
+      meanNeeded: all.length ? all.reduce((n, u) => n + u.needed, 0) / all.length : 0,
+    },
+  };
+}

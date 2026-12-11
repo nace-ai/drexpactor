@@ -1,0 +1,12 @@
+{
+  "name": "drex-compact",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Context compaction for coding agents, decided by Drex. Eval and candidates.",
+  "type": "module",
+  "engines": { "node": ">=23.6" },
+  "scripts": {
+    "eval": "node eval/run.ts",
+    "test": "node --test"
+  }
+}

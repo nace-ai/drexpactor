@@ -1,0 +1,328 @@
+/** The eval's command line: `node eval/run.ts <step> [--arm a,b] [--split dev|test|new|heldout|all] [--case id,id]`. */
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pyLen, rendered, tokens, type Message } from '../src/messages.ts';
+import * as sessionModule from '../src/session.ts';
+import { newest } from '../src/prune.ts';
+import { parseArm, type ArmOutput } from './arms.ts';
+import {
+  BENCH, Model, PROMPTS, REPLAY, fill, interval, loadPrefix, mean, median, pool, readJson, rng, selectCases, spent,
+  tuningIds, allCases, writeJson, type Case,
+} from './lib.ts';
+
+const argv = process.argv.slice(2);
+const step = argv[0];
+const flag = (name: string, fallback = ''): string => {
+  const i = argv.indexOf(`--${name}`);
+  return i < 0 ? fallback : (argv[i + 1] ?? '');
+};
+const has = (name: string): boolean => argv.includes(`--${name}`);
+const list = (name: string): string[] => flag(name).split(',').filter(Boolean);
+const arms = list('arm');
+const cases = (): Case[] => selectCases(flag('split', 'dev'), list('case'));
+const parallel = Number(flag('parallel', '6'));
+
+const ctxPath = (arm: string, id: string) => join(BENCH, 'ctx', arm, `${id}.json`);
+const ansPath = (arm: string, id: string) => join(BENCH, flag('lookup-dir', 'ans'), arm, `${id}.json`);
+const gradePath = (arm: string, id: string) => join(BENCH, 'grade', arm, `${id}.json`);
+
+// --- a free proxy for the questions ------------------------------------------------------------------------------
+
+const STOP = new Set('because should would could their there which about after before being these those through between while where other under again further without against during'.split(' '));
+
+/** The exact names and values in a reference answer: what a context must still hold for the answer to be findable. */
+export function keyTerms(answer: string): string[] {
+  const words = answer.match(/[A-Za-z0-9_./:@#~$-]{3,}/g) ?? [];
+  const clean = words.map((w) => w.replace(/^[.:,;'"`()-]+|[.:,;'"`()-]+$/g, '')).filter((w) => w.length >= 3);
+  const exact = clean.filter((w) => /[0-9_./:@#~$]|.-.|[a-z][A-Z]|^[A-Z]{2,}/.test(w));
+  const terms = exact.length ? exact : clean.filter((w) => w.length >= 6 && !STOP.has(w.toLowerCase()));
+  return [...new Set(terms.map((w) => w.toLowerCase()))];
+}
+
+/** Per question, the share of its answer's key terms the context still holds. */
+export function retention(c: Case, context: string): number[] {
+  const hay = context.toLowerCase();
+  return c.questions.map((q) => {
+    const terms = keyTerms(q.answer);
+    return terms.length ? terms.filter((t) => hay.includes(t)).length / terms.length : 1;
+  });
+}
+
+// --- steps -------------------------------------------------------------------------------------------------------
+
+async function compact(): Promise<void> {
+  const model = new Model(parallel);
+  const jobs = cases().flatMap((c) => arms.map((spec) => ({ c, spec })));
+  await pool(
+    jobs,
+    Number(flag('compact-parallel', '4')),
+    async ({ c, spec }) => {
+      const dest = ctxPath(spec, c.id);
+      if (existsSync(dest) && !has('force')) return;
+      const { share, arm } = parseArm(spec);
+      const started = performance.now();
+      const out: ArmOutput = await arm({ c, prefix: loadPrefix(c), budget: share * c.window, share, model });
+      out.stats.seconds ||= (performance.now() - started) / 1000;
+      writeJson(dest, { arm: spec, id: c.id, budget: share * c.window, ...out });
+      console.log(
+        `[${spec}] ${c.id}: ${Math.round(out.context.length / 3000)}K of ${Math.round((share * c.window) / 1000)}K, ` +
+          `${out.stats.seconds.toFixed(1)}s${out.stats.fallback ? ' FALLBACK ' + out.stats.fallback : ''}`,
+      );
+    },
+    (j) => `${j.spec} ${j.c.id}`,
+  );
+  sizes();
+}
+
+/** What compaction alone tells: sizes, time, cost and the retention proxy, with no answering model. */
+function sizes(): void {
+  console.log('\n| arm | cases | est. tokens (median) | of budget | retention | compact s (median) | Drex $ / case | LLM $ / case |');
+  console.log('|---|---|---|---|---|---|---|---|');
+  for (const spec of arms) {
+    const rows = cases().filter((c) => existsSync(ctxPath(spec, c.id))).map((c) => ({ c, o: readJson(ctxPath(spec, c.id)) }));
+    if (!rows.length) continue;
+    const kept = rows.flatMap(({ c, o }) => retention(c, o.context));
+    console.log(
+      `| ${spec} | ${rows.length} | ${(median(rows.map((r) => r.o.context.length / 3)) / 1000).toFixed(1)}K ` +
+        `| ${(mean(rows.map((r) => r.o.context.length / 3 / r.o.budget)) * 100).toFixed(0)}% ` +
+        `| ${(mean(kept) * 100).toFixed(1)}% | ${median(rows.map((r) => r.o.stats.seconds)).toFixed(1)} ` +
+        `| ${mean(rows.map((r) => r.o.stats.drexUsd ?? 0)).toFixed(4)} | ${mean(rows.map((r) => r.o.stats.llmUsd ?? 0)).toFixed(3)} |`,
+    );
+  }
+}
+
+const answersSchema = (n: number) => ({
+  type: 'object',
+  additionalProperties: false,
+  required: ['answers'],
+  properties: { answers: { type: 'array', minItems: n, maxItems: n, items: { type: 'string' } } },
+});
+
+async function answer(): Promise<void> {
+  const model = new Model(parallel);
+  const mode = flag('mode', 'probes');
+  const jobs = cases().flatMap((c) => arms.map((spec) => ({ c, spec })));
+  await pool(
+    jobs,
+    parallel,
+    async ({ c, spec }) => {
+      if (!existsSync(ctxPath(spec, c.id))) throw new Error('not compacted yet');
+      const dest = ansPath(spec, c.id);
+      const had = existsSync(dest) ? readJson(dest) : {};
+      const { context } = readJson(ctxPath(spec, c.id));
+      const head: [string, string][] = [['developer', PROMPTS.BRIEF], ['user', `<context>\n${context}\n</context>`]];
+      const key = createHash('sha1').update(`${c.id}/${spec}`).digest('hex').slice(0, 16);
+      const out = { arm: spec, context_chars: context.length, usd: 0, ...had };
+      if (mode !== 'probes' && out.reply === undefined) {
+        const r = await model.ask([...head, ['user', fill(PROMPTS.CONTINUE, { message: c.message })]], {
+          purpose: `reply ${spec}`, cacheKey: key,
+        });
+        Object.assign(out, { reply: r.text, context_tokens: r.usage.input_tokens, usd: out.usd + r.usd });
+      }
+      if (mode !== 'reply' && out.answers?.length !== c.questions.length) {
+        const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
+        const r = await model.ask([...head, ['user', fill(PROMPTS.PROBE, { questions: listed })]], {
+          purpose: `probe ${spec}`, cacheKey: key, schema: answersSchema(c.questions.length), effort: 'low',
+        });
+        Object.assign(out, { answers: r.json.answers, probe_tokens: r.usage.input_tokens, usd: out.usd + r.usd,
+                             cached: r.usage.input_tokens_details?.cached_tokens ?? 0 });
+      }
+      writeJson(dest, out);
+      console.log(`[${spec}] ${c.id}: ${Math.round((out.probe_tokens ?? out.context_tokens) / 1000)}K context`);
+    },
+    (j) => `${j.spec} ${j.c.id}`,
+  );
+  console.log(`spent $${spent().toFixed(2)} so far`);
+}
+
+const GRADES = ['correct', 'partial', 'wrong', 'abstained'];
+
+async function grade(): Promise<void> {
+  const model = new Model(parallel);
+  await pool(
+    cases(),
+    parallel,
+    async (c) => {
+      const todo = arms.filter((a) => existsSync(ansPath(a, c.id)) && readJson(ansPath(a, c.id)).answers &&
+        !(existsSync(gradePath(a, c.id)) && readJson(gradePath(a, c.id)).grades.length === c.questions.length));
+      if (!todo.length) return;
+      const next = rng(c.id + todo.join());
+      const order = [...todo].sort().map((a) => [next(), a] as const).sort((x, y) => x[0] - y[0]).map(([, a]) => a);
+      const labels = order.map((_, n) => `C${n + 1}`);
+      const questions = c.questions.map((q, n) => `${n + 1}. ${q.question}\n   Reference: ${q.answer}`).join('\n');
+      const answered = order
+        .map((a, i) => {
+          const answers: string[] = readJson(ansPath(a, c.id)).answers;
+          return `<candidate ${labels[i]}>\n${answers.map((x, n) => `${n + 1}. ${x}`).join('\n')}\n</candidate ${labels[i]}>`;
+        })
+        .join('\n\n');
+      const one = { type: 'array', minItems: c.questions.length, maxItems: c.questions.length, items: { type: 'string', enum: GRADES } };
+      const schema = { type: 'object', additionalProperties: false, required: labels, properties: Object.fromEntries(labels.map((l) => [l, one])) };
+      const r = await model.ask([['user', fill(PROMPTS.GRADE, { questions, candidates: answered })]], { purpose: 'grade', schema });
+      order.forEach((a, i) => writeJson(gradePath(a, c.id), { grades: r.json[labels[i]] }));
+      console.log(`graded ${c.id}: ${order.length} arms`);
+    },
+    (c) => c.id,
+  );
+  console.log(`spent $${spent().toFixed(2)} so far`);
+}
+
+function report(): void {
+  const vs = flag('vs', 'truncate@35');
+  const picked = cases().filter((c) => existsSync(gradePath('full', c.id)));
+  // Per case, the questions the whole history answers right: one it misses is the question's fault, not an arm's.
+  const valid = new Map(picked.map((c) => [c.id, readJson(gradePath('full', c.id)).grades.flatMap((g: string, n: number) => (g === 'correct' ? [n] : []))]));
+  const asked = picked.reduce((n, c) => n + c.questions.length, 0);
+  console.log(`${flag('split', 'dev')}: ${picked.length} cases; ${[...valid.values()].reduce((n, v) => n + v.length, 0)} of ${asked} questions scored`);
+  console.log(`| arm | cases | questions right | vs ${vs} [95% CI] | partial | abstained | wrong | retention | context tokens (median) | compact $ / case | compact s (median) |`);
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|');
+  const right = (arm: string, c: Case): number | undefined => {
+    if (!existsSync(gradePath(arm, c.id))) return undefined;
+    const g: string[] = readJson(gradePath(arm, c.id)).grades;
+    const v: number[] = valid.get(c.id)!;
+    return v.length ? v.filter((n) => g[n] === 'correct').length / v.length : undefined;
+  };
+  for (const arm of arms) {
+    const rows = picked.filter((c) => existsSync(gradePath(arm, c.id)));
+    if (!rows.length) continue;
+    const grades = rows.flatMap((c) => valid.get(c.id)!.map((n: number) => readJson(gradePath(arm, c.id)).grades[n]));
+    const share = (g: string) => `${((grades.filter((x) => x === g).length / Math.max(1, grades.length)) * 100).toFixed(0)}%`;
+    const diffs = rows.flatMap((c) => {
+      const a = right(arm, c), b = right(vs, c);
+      return a === undefined || b === undefined ? [] : [a - b];
+    });
+    const ctx = rows.filter((c) => existsSync(ctxPath(arm, c.id))).map((c) => ({ c, o: readJson(ctxPath(arm, c.id)) }));
+    const ans = rows.map((c) => readJson(ansPath(arm, c.id)));
+    const kept = ctx.flatMap(({ c, o }) => retention(c, o.context).filter((_, n) => valid.get(c.id)!.includes(n)));
+    console.log(
+      `| ${arm} | ${rows.length} | ${share('correct')} | ${arm === vs ? '–' : interval(diffs)} | ${share('partial')} | ${share('abstained')} ` +
+        `| ${share('wrong')} | ${(mean(kept) * 100).toFixed(0)}% | ${(median(ans.map((a) => a.probe_tokens ?? a.context_tokens)) / 1000).toFixed(1)}K ` +
+        `| ${mean(ctx.map((r) => (r.o.stats.drexUsd ?? 0) + (r.o.stats.llmUsd ?? 0))).toFixed(4)} | ${median(ctx.map((r) => r.o.stats.seconds)).toFixed(1)} |`,
+    );
+  }
+  console.log(`\nspent $${spent().toFixed(2)} so far`);
+}
+
+/** The renderer and `truncate` against the replay run: the contexts must be the same length, character for character. */
+function parity(): void {
+  let off = 0;
+  for (const c of allCases().filter((x) => x.source === 'intern')) {
+    for (const name of ['full', 'truncate']) {
+      const old = readJson(join(REPLAY, 'out', name, `${c.id}.json`)).context_chars;
+      const prefix = loadPrefix(c);
+      const { arm } = parseArm(name);
+      arm({ c, prefix, budget: 0.35 * c.window, share: 0.35, model: undefined as never }).then((o) => {
+        if (pyLen(o.context) !== old) console.log(`${name} ${c.id}: ${pyLen(o.context)} here, ${old} there`), off++;
+      });
+    }
+  }
+  setTimeout(() => console.log(off ? `${off} differ` : 'full and truncate match the replay run on every case'), 3000);
+}
+
+/** The history in three parts by size, for the questions' writer to spread them (the replay bench's `parts`). */
+function parts(messages: Message[]): string {
+  const total = messages.reduce((n, m) => n + tokens(m), 0);
+  const out: Message[][] = [[], [], []];
+  let part = 0, acc = 0;
+  for (const m of messages) {
+    if (acc > (total * (part + 1)) / 3 && part < 2) part++;
+    out[part].push(m);
+    acc += tokens(m);
+  }
+  return out.map((ms, n) => `<part_${n + 1}>\n${rendered(ms)}\n</part_${n + 1}>`).join('\n\n');
+}
+
+const QUESTIONS = {
+  type: 'object', additionalProperties: false, required: ['questions'],
+  properties: { questions: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['question', 'answer', 'part', 'kind'],
+    properties: { question: { type: 'string' }, answer: { type: 'string' }, part: { type: 'integer', enum: [1, 2, 3] }, kind: { type: 'string' } },
+  } } },
+};
+
+/** Five more questions a case, written as the first five were and told not to repeat them. */
+async function questions(): Promise<void> {
+  const model = new Model(parallel);
+  await pool(
+    cases(),
+    parallel,
+    async (c) => {
+      const dest = join(BENCH, 'extra', `${c.id}.json`);
+      if (existsSync(dest)) return;
+      const first = readJson(join(c.dir, 'case.json')).questions;
+      const already = first.map((q: any, n: number) => `${n + 1}. ${q.question}`).join('\n');
+      const prompt = fill(PROMPTS.ASK, { prefix: parts(loadPrefix(c)), message: c.message, future: c.future }) +
+        `\n\nThese five questions are already written. Write five more, about other facts:\n${already}`;
+      const r = await model.ask([['user', prompt]], { purpose: 'questions', schema: QUESTIONS, effort: 'high' });
+      writeJson(dest, { questions: r.json.questions.slice(0, 5), usd: r.usd });
+      console.log(`questions ${c.id}: $${r.usd.toFixed(3)}`);
+    },
+    (c) => c.id,
+  );
+  console.log(`spent $${spent().toFixed(2)} so far`);
+}
+
+/** Where the questions' answers live in a session, and whether an arm's ranking finds them: signals, not scores. */
+function diag(): void {
+  const { readSession } = sessionModule;
+  const where = { text: 0, tail: 0, input: 0, output: 0, nowhere: 0 };
+  const aucs: Record<string, number[]> = {};
+  let terms = 0;
+  for (const c of cases()) {
+    const prefix = loadPrefix(c);
+    const s = readSession(prefix, Infinity);
+    const tail = newest(prefix, 0.25 * 0.35 * c.window);
+    const low = (x: string) => x.toLowerCase();
+    const text = low(s.items.filter((i) => i.kind === 'user' || i.kind === 'text').map((i) => i.body).join('\n'));
+    const recent = low(s.items.filter((i) => i.msg >= tail).map((i) => i.body).join('\n'));
+    const inputs = low(s.items.filter((i) => i.kind === 'call').map((i) => i.body).join('\n'));
+    const outputs = low(s.items.filter((i) => i.kind === 'result').map((i) => i.body).join('\n'));
+    const wanted = new Set<string>();
+    for (const q of c.questions) {
+      for (const t of keyTerms(q.answer)) {
+        terms++;
+        if (text.includes(t)) where.text++;
+        else if (recent.includes(t)) where.tail++;
+        else if (inputs.includes(t)) where.input++, wanted.add(t);
+        else if (outputs.includes(t)) where.output++, wanted.add(t);
+        else where.nowhere++;
+      }
+    }
+    for (const spec of arms) {
+      if (!existsSync(ctxPath(spec, c.id))) continue;
+      const d: Record<string, { needed: number; gist: number; msg: number }> = readJson(ctxPath(spec, c.id)).decisions ?? {};
+      const unitText = (id: string): string => {
+        const item = s.byId.get('t' + id.replace(/^[ct]/, '').split('.')[0])!;
+        if (id.startsWith('c')) return s.items.find((i) => i.kind === 'call' && i.id === 't' + id.slice(1))!.body;
+        return item.body; // an output judged in pieces is counted whole here
+      };
+      const rows = Object.entries(d).map(([id, u]) => ({ ...u, gold: [...wanted].some((t) => low(unitText(id)).includes(t)) }));
+      const gold = rows.filter((r) => r.gold), rest = rows.filter((r) => !r.gold);
+      if (!gold.length || !rest.length) continue;
+      const auc = (key: (r: (typeof rows)[0]) => number) =>
+        mean(gold.flatMap((g) => rest.map((r) => (key(g) > key(r) ? 1 : key(g) === key(r) ? 0.5 : 0))));
+      (aucs[`${spec} needed`] ??= []).push(auc((r) => r.needed));
+      (aucs[`${spec} needed+gist`] ??= []).push(auc((r) => r.needed + r.gist));
+      (aucs[`${spec} recency`] ??= []).push(auc((r) => r.msg));
+    }
+  }
+  const pct = (n: number) => `${((n / terms) * 100).toFixed(0)}%`;
+  console.log(`${terms} key terms of the reference answers: ${pct(where.text)} in user or assistant text, ${pct(where.tail)} only in the newest messages, ` +
+    `${pct(where.input)} only in older tool inputs, ${pct(where.output)} only in older tool outputs, ${pct(where.nowhere)} not in the session as written`);
+  for (const [name, xs] of Object.entries(aucs)) console.log(`AUC ${name}: ${mean(xs).toFixed(3)} over ${xs.length} cases`);
+}
+
+function split(): void {
+  const all = allCases();
+  const tune = tuningIds(all);
+  console.log(`${all.length} cases: ${tune.size} tuning, ${all.length - tune.size} held out`);
+  console.log([...tune].join(' '));
+}
+
+const steps: Record<string, () => unknown> = { compact, answer, grade, report, parity, split, sizes, questions, diag };
+if (!steps[step]) {
+  console.log(`steps: ${Object.keys(steps).join(', ')}`);
+  process.exit(1);
+}
+await steps[step]();
