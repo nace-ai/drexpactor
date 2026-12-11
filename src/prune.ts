@@ -46,6 +46,23 @@ export const WORDINGS = {
       dead: 'Nothing: a dead end, a duplicate, superseded by a newer output of the same thing, routine success output, or already fully used.',
     },
   },
+  // One yes-or-no statement in place of the three-way choice.
+  v2: {
+    lead: "A coding agent's context is being compacted to save room. Its whole session is above, oldest first.",
+    ask: 'the agent will need its exact text again to finish the work of this session, because it holds names, values, code or errors that later work depends on and that are written nowhere else in the session.',
+    criteria: undefined,
+  },
+  // Asks what deleting it would lose, not what the agent needs.
+  v3: {
+    lead: "A coding agent's context is being compacted to save room. Its whole session is above, oldest first.",
+    ask: 'if it were deleted now, what would the agent lose?',
+    criteria: {
+      needed:
+        'Facts it could not get back from the rest of the session: specific names, values, code, data or error text that later steps of this work have used or are likely to use.',
+      gist: 'Little: what mattered in it is already restated in the agent\'s own messages or in a newer output.',
+      dead: 'Nothing: it was a dead end, routine or empty output, or is fully superseded.',
+    },
+  },
 } as const;
 
 /** The index of the first of the newest messages that fit `budget`: the replay bench's `truncate` keeps from there. */
@@ -205,7 +222,9 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
     const whole: Unit = { ...unit, needed: 0, gist: 0, level: 'cut' };
     d.units.set(unit.id, whole);
     d.pairs.get(unit.item.id)?.units.push(whole);
-    questions[unit.id] = { type: 'choice', instructions: `${w.lead} Judge ${what}: ${w.ask}${against}`, criteria: w.criteria };
+    questions[unit.id] = w.criteria
+      ? { type: 'choice', instructions: `${w.lead} Judge ${what}: ${w.ask}${against}`, criteria: w.criteria }
+      : { type: 'noul', instructions: `${w.lead} About ${what}: ${w.ask}${against}` };
   };
   for (const item of s.items) {
     if (item.msg >= tail) continue;
@@ -225,7 +244,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   if (rank !== 'recency' && Object.keys(questions).length) {
     const answers = await drex!.ask(stateFor(s, o.intent, JSON.stringify(questions).length), questions);
     for (const [id, a] of Object.entries(answers)) {
-      const p = (a as ChoiceAnswer).probabilities ?? {};
+      const p = a.type === 'noul' ? { needed: a.noul, gist: 0 } : ((a as ChoiceAnswer).probabilities ?? {});
       Object.assign(d.units.get(id)!, { needed: p.needed ?? 0, gist: p.gist ?? 0 });
     }
     for (const pair of d.pairs.values()) {
@@ -288,6 +307,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
       drexUsd: drex && before ? drex.usage.usd - before.usd : 0,
       drexTokens: drex && before ? drex.usage.inputTokens - before.inputTokens : 0,
       drexRequests: drex && before ? drex.usage.requests - before.requests : 0,
+      chunkChars: Number.isFinite(o.chunkChars ?? Infinity) ? o.chunkChars! : 0,
       units: all.length,
       whole: all.filter((u) => u.level === 'whole').length,
       excerpt: all.filter((u) => u.level === 'excerpt').length,

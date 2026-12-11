@@ -39,3 +39,11 @@ test('a session numbers a call and its output alike and archives every line', ()
   assert.equal(lines[out.archive[0] - 1], '[output t1]');
   assert.deepEqual(lines.slice(out.parts[0].archive[0] - 1, out.parts[0].archive[1]), ['one', 'two', 'three']);
 });
+
+test('statements are the paragraphs of an assistant text, each under its own id', () => {
+  const s = readSession([{ role: 'assistant', text: 'First.\nStill first.\n\n\nSecond.\n \nThird.', calls: [] }], Infinity, true);
+  const a = s.byId.get('a1')!;
+  assert.deepEqual(a.parts.map((p) => a.body.slice(p.from, p.to)), ['First.\nStill first.', 'Second.', 'Third.']);
+  assert.deepEqual(a.parts.map((p) => p.lines), [[1, 2], [5, 5], [7, 7]]);
+  assert.ok(s.archive.includes('[says a1.2]\nSecond.'));
+});

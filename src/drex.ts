@@ -54,8 +54,8 @@ export class Drex {
   }
 
   /** Every question answered about the one state, in as many requests as the limits need, side by side. */
-  async ask(state: string, questions: Record<string, Question>): Promise<Record<string, Answer>> {
-    const stateTokens = drexTokens(state.length);
+  async ask(state: string | object, questions: Record<string, Question>): Promise<Record<string, Answer>> {
+    const stateTokens = drexTokens((typeof state === 'string' ? state : JSON.stringify(state)).length);
     const batches: [string, Question][][] = [[]];
     let size = stateTokens;
     for (const entry of Object.entries(questions)) {
@@ -73,7 +73,7 @@ export class Drex {
     return Object.assign({}, ...answered);
   }
 
-  private async request(state: string, questions: Record<string, Question>): Promise<Record<string, Answer>> {
+  private async request(state: string | object, questions: Record<string, Question>): Promise<Record<string, Answer>> {
     if (this.inFlight >= (this.o.parallel ?? 8)) await new Promise<void>((go) => this.waiting.push(go));
     this.inFlight++;
     const started = performance.now();

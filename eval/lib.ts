@@ -189,6 +189,8 @@ export interface AskOptions {
   cacheKey?: string;
   maxOutput?: number;
   tools?: object[];
+  /** `none` makes the model answer with what it has. */
+  toolChoice?: 'auto' | 'none';
   /** Raw input items, for a conversation that carries tool calls; replaces `messages`. */
   input?: object[];
 }
@@ -220,6 +222,7 @@ export class Model {
     if (o.schema) body.text = { format: { type: 'json_schema', name: 'out', schema: o.schema, strict: true } };
     if (o.tools) {
       body.tools = o.tools;
+      body.tool_choice = o.toolChoice ?? 'auto';
       body.include = ['reasoning.encrypted_content'];
     }
     let error = 'no attempt';

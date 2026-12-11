@@ -60,7 +60,25 @@ export function pieces(body: string, size: number): { from: number; to: number; 
   return out;
 }
 
-export function readSession(messages: Message[], chunkChars = Infinity): Session {
+/** A text's paragraphs: runs of lines between blank ones. */
+function paragraphs(body: string): { from: number; to: number; lines: [number, number] }[] {
+  const out: { from: number; to: number; lines: [number, number] }[] = [];
+  const gap = /\n[ \t]*\n+/g;
+  let from = 0, line = 1;
+  for (let m = gap.exec(body); ; m = gap.exec(body)) {
+    const to = m ? m.index : body.length;
+    const last = line + body.slice(from, to).split('\n').length - 1;
+    if (body.slice(from, to).trim()) out.push({ from, to, lines: [line, last] });
+    if (!m) break;
+    line = last + m[0].split('\n').length - 1;
+    from = m.index + m[0].length;
+  }
+  return out;
+}
+
+/** `chunkChars` cuts long outputs into pieces Drex can be asked about one by one; `statements` does the same for
+ * the paragraphs of the assistant's texts. */
+export function readSession(messages: Message[], chunkChars = Infinity, statements = false): Session {
   const items: Item[] = [];
   const of: Item[][] = messages.map(() => []);
   const lines: string[] = [];
@@ -84,7 +102,16 @@ export function readSession(messages: Message[], chunkChars = Infinity): Session
     } else if (m.role === 'assistant') {
       if (m.text.trim()) {
         const id = `a${++texts}`;
-        add({ id, kind: 'text', msg, body: m.text }, put(`[assistant ${id}] ${m.text}`));
+        if (!statements) add({ id, kind: 'text', msg, body: m.text }, put(`[assistant ${id}] ${m.text}`));
+        else {
+          const from = lines.length + 1;
+          lines.push(`[assistant ${id}]`);
+          const parts: Part[] = paragraphs(m.text).map((p, n) => {
+            lines.push(`[says ${id}.${n + 1}]`);
+            return { id: `${id}.${n + 1}`, ...p, archive: put(m.text.slice(p.from, p.to)) };
+          });
+          add({ id, kind: 'text', msg, body: m.text, parts }, [from, lines.length]);
+        }
       }
       for (const call of m.calls) {
         const id = `t${++calls}`;

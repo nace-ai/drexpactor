@@ -1,10 +1,13 @@
 /** The arms: each turns the history before a case's cut into the context the answering model continues from. */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { compact as fjcCompact, type Message as FjcMessage } from 'fast-jev-compaction';
 import { Drex } from '../src/drex.ts';
 import { rendered, type Message } from '../src/messages.ts';
 import { newest, prune, type PruneOptions } from '../src/prune.ts';
-import { REPLAY, env, readJson, type Case, type Model } from './lib.ts';
+import { brief, fresh } from '../src/brief.ts';
+import { BENCH, REPLAY, env, readJson, writeJson, type Case, type Model } from './lib.ts';
+import { selfedit } from './selfedit.ts';
 
 export interface ArmInput {
   c: Case;
@@ -64,7 +67,124 @@ const imported =
     return { context: old.summary, stats: { seconds: 0, llmUsd: old.cost_usd, fallback: old.fallback || undefined } };
   };
 
+/** C0, the control: fast-jev-compaction's published code, unchanged, asking Drex in Jev's place. Like its Claude Code
+ * hook, it falls back to the host's own summary (here Intern's, from the replay run) when it fails or removes less
+ * than a quarter. */
+const fjc =
+  (o: Options): Arm =>
+  async (input) => {
+    const d = drex();
+    const transcript: FjcMessage[] = [];
+    for (const m of input.prefix) {
+      if (m.role === 'user') transcript.push({ role: 'user', text: m.text, toolUses: [] });
+      else if (m.role === 'assistant') {
+        transcript.push({ role: 'assistant', text: m.text, toolUses: m.calls.map((c) => ({ tool_use_id: c.id, tool: c.name, input: c.args as Record<string, unknown> })) });
+      } else {
+        const last = transcript.at(-1);
+        const result = { tool_use_id: m.callId, text: m.text, isError: m.error };
+        if (last?.role === 'user' && last.toolResults?.length) last.toolResults.push(result);
+        else transcript.push({ role: 'user', text: '', toolUses: [], toolResults: [result] });
+      }
+    }
+    const started = performance.now();
+    let fallback: string | undefined;
+    let result: Awaited<ReturnType<typeof fjcCompact>> | undefined;
+    try {
+      result = await fjcCompact(transcript, { ask: async (state, questions) => ({ answers: (await d.ask(state, questions as never)) as never }) }, o);
+      const ratio = 1 - result.stats.charsAfter / result.stats.charsBefore;
+      if (ratio < 0.25) fallback = `removed ${(ratio * 100).toFixed(0)}%, under its 25% minimum`;
+    } catch (e) {
+      fallback = String((e as Error).message ?? e).slice(0, 200);
+    }
+    const stats = { seconds: (performance.now() - started) / 1000, drexUsd: d.usage.usd, drexTokens: d.usage.inputTokens, drexRequests: d.usage.requests, ...result?.stats };
+    if (fallback || !result) {
+      const summary = await imported('main')(input);
+      return { context: summary.context, stats: { ...stats, llmUsd: summary.stats.llmUsd, fallback } };
+    }
+    const back: Message[] = result.messages.flatMap((m): Message[] => {
+      if (m.role === 'assistant') return [{ role: 'assistant', text: m.text, calls: m.toolUses.map((t) => ({ id: t.tool_use_id, name: t.tool, args: t.input })) }];
+      const results: Message[] = (m.toolResults ?? []).map((r) => ({ role: 'tool', callId: r.tool_use_id, name: '', text: r.text, error: !!r.isError }));
+      return m.text || !results.length ? [{ role: 'user', text: m.text, own: true }, ...results] : results;
+    });
+    return {
+      context: 'The session so far, compacted: tool calls and outputs no longer needed were removed or cut short.\n' + rendered(back),
+      decisions: result.decisions,
+      stats,
+    };
+  };
+
+/** One call to the answering model over the whole context, as the agent itself would be asked just before a
+ * compaction. Kept per case, so every budget of an arm uses the same reply and pays for it once. */
+async function asked(kind: string, prompt: string, { c, prefix, model }: ArmInput): Promise<{ text: string; usd: number }> {
+  const path = join(BENCH, 'llm', kind, `${c.id}.json`);
+  if (existsSync(path)) return readJson(path);
+  const r = await model.ask(
+    [
+      ['developer', 'You are a coding agent in the middle of a working session with a user. Your context so far is below.'],
+      ['user', `<context>\n${rendered(prefix)}\n</context>`],
+      ['user', prompt],
+    ],
+    { purpose: kind, effort: 'low', maxOutput: 6000 },
+  );
+  const out = { text: r.text, usd: r.usd };
+  writeJson(path, out);
+  return out;
+}
+
+const INTENT =
+  'Your context is about to be compacted: older tool outputs and inputs are cut unless the work still needs them. ' +
+  'In at most 150 words, say what you are doing now and what you do next, then name what from earlier in the ' +
+  'session you still need word for word: files, outputs, values, errors, instructions. Be specific. Write nothing else.';
+
+/** C3: the agent says what it does next and still needs, and Drex cuts against that (FreeHand and billion-context
+ * leave the choice to the agent; here it states the intent and Drex carries it out). */
+const intent =
+  (o: Options): Arm =>
+  async (input) => {
+    const said = await asked('intent', INTENT, input);
+    const r = await prune(input.prefix, drex(), { budget: input.budget, chunkChars: 2000, traces: 'drex', intent: said.text, ...(o as Partial<PruneOptions>) });
+    return { context: r.context, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: said.usd } as ArmOutput['stats'] };
+  };
+
+const BRIEF =
+  'Your context is about to be replaced by a brief. Write the brief a fresh copy of you needs to carry on this work: ' +
+  'not a narrative of what happened, but the facts the remaining work depends on. The user\'s own messages are kept ' +
+  'word for word beside it, so do not repeat them. Use these sections: `## Now and next` (what you are doing, your ' +
+  'intentions and planned next steps), `## Plan` (the task decomposed, each step with its status), `## Done when` ' +
+  '(what must hold for the task to count as complete), `## Artifacts and facts` (files, functions, commands, ' +
+  'branches, exact names and values, errors and their causes, decisions and why, approaches ruled out, the ' +
+  'user\'s constraints, each with where it is). One fact per line, each starting with "- ". Copy names, paths, ' +
+  'numbers and values exactly. At most 900 words.';
+
+/** C4: a brief for the work ahead in place of the history. `brief` is made of the agent's own statements, picked by
+ * Drex; `briefv` is written by the model, and Drex drops the lines the session does not support. */
+const briefed =
+  (written: boolean) =>
+  (o: Options): Arm =>
+  async (input) => {
+    const said = written ? await asked('brief', BRIEF, input) : undefined;
+    const r = await brief(input.prefix, drex(), { budget: input.budget, written: said?.text, ...o });
+    return { context: r.context, archive: r.archive, stats: { ...r.stats, llmUsd: said?.usd } as ArmOutput['stats'] };
+  };
+
+/** C5: no compaction. The new context is the user's words, the latest turns and an index of the old session;
+ * `pointer` is the same with no Drex marking what to look at first. */
+const restarted =
+  (marked: boolean) =>
+  (o: Options): Arm =>
+  async ({ prefix, budget }) => {
+    const r = await fresh(prefix, marked ? drex() : undefined, { budget, ...o });
+    return { context: r.context, archive: r.archive, stats: r.stats as ArmOutput['stats'] };
+  };
+
 export const ARMS: Record<string, (o: Options) => Arm> = {
+  fjc,
+  intent,
+  brief: briefed(false),
+  briefv: briefed(true),
+  fresh: restarted(true),
+  pointer: restarted(false),
+  selfedit: () => selfedit,
   full: () => full,
   truncate: () => truncate,
   'intern-main': () => imported('main'),
@@ -77,17 +197,20 @@ export const ARMS: Record<string, (o: Options) => Arm> = {
   skeleton: pruned({ rank: 'recency', tailShare: 0 }),
 };
 
-/** `prune:tailShare=0.1@35` is the arm `prune`, with that option, allowed 35% of the window (the replay bench's
- * share, and the default). */
-export function parseArm(spec: string): { name: string; share: number; arm: Arm } {
+/** `prune:tailShare=0.1+rank=density@35` is the arm `prune`, with those options, allowed 35% of the window (the
+ * replay bench's share, and the default). */
+export function parseArm(spec: string): { name: string; share: number; arm: Arm; like?: string } {
   const [named, pct] = spec.split('@');
   const [name, opts] = named.split(':');
   if (!ARMS[name]) throw new Error(`no arm ${name}; there are ${Object.keys(ARMS).join(', ')}`);
   const o: Options = Object.fromEntries(
-    (opts ?? '').split(',').filter(Boolean).map((kv) => {
+    (opts ?? '').split('+').filter(Boolean).map((kv) => {
       const [k, v] = kv.split('=');
       return [k, v === 'Infinity' || !Number.isNaN(Number(v)) ? Number(v) : v];
     }),
   );
-  return { name, share: pct ? Number(pct) / 100 : 0.35, arm: ARMS[name](o) };
+  // `like=fjc` gives the arm, case by case, the size that other arm's context came to: a comparison at equal size.
+  const like = o.like === undefined ? undefined : String(o.like).replaceAll('~', ':').replaceAll('/', '@');
+  delete o.like;
+  return { name, share: pct ? Number(pct) / 100 : 0.35, arm: ARMS[name](o), like };
 }
