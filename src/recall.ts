@@ -1,10 +1,10 @@
 /** What was cut comes back when it is asked for. Compaction decides without knowing what comes next; here Drex
  * reads the whole session together with what the agent is asked now, and picks the cut pieces that hold the
  * answer. The agent makes no search of its own, and what it already has stays as it is: the pieces are appended. */
-import { MAX_REQUEST_TOKENS, type Drex, type ChoiceAnswer, type Question } from './drex.ts';
+import type { Drex, ChoiceAnswer, Question } from './drex.ts';
 import { CHARS_PER_TOKEN, type Message } from './messages.ts';
-import { stateFor } from './prune.ts';
-import { readSession, type Item } from './session.ts';
+import { stretches } from './prune.ts';
+import { readSession, type Item, type Session } from './session.ts';
 
 export interface RecallOptions {
   /** Room for everything recalled, in the meter's tokens. */
@@ -26,8 +26,10 @@ export interface Recalled {
   stats: { seconds: number; candidates: number; held: number; recalled: number; recalledTokens: number; drexUsd?: number; drexTokens?: number; drexRequests?: number };
 }
 
-interface Piece {
+export interface Piece {
   id: string;
+  /** The index in the session's items of the item it is a piece of. */
+  item: number;
   /** How a question names it to Drex. */
   what: string;
   /** How the agent is told what it is. */
@@ -61,44 +63,54 @@ function byWords(pieces: Piece[], queries: string[]): void {
   });
 }
 
-/** `queries` are what the agent is asked now: the user's new message, or several things at once. Without `drex`
- * the pieces are ranked by the words they share with each query, as a search would. */
-export async function recall(messages: Message[], drex: Drex | undefined, queries: string[], o: RecallOptions): Promise<Recalled> {
-  const started = performance.now();
-  const size = o.chunkChars ?? 2000;
-  const s = readSession(messages, size);
+/** Everything of a session that can come back: pieces of outputs, long tool inputs, and what was said. A piece
+ * the context in `have` already holds is counted and left out. */
+export function candidates(s: Session, size: number, have: string, queries = 0): { pieces: Piece[]; held: number } {
   const callOf = new Map<string, Item>(s.items.filter((i) => i.kind === 'call').map((i) => [i.id, i]));
-  const held = (text: string): boolean => {
+  const holds = (text: string): boolean => {
     const t = text.trim();
-    return t.length < 40 || (o.have.includes(t.slice(0, 100)) && o.have.includes(t.slice(-100)));
+    return t.length < 40 || (have.includes(t.slice(0, 100)) && have.includes(t.slice(-100)));
   };
-
   const pieces: Piece[] = [];
-  let have = 0;
-  const offer = (p: Omit<Piece, 'scores'>) => (held(p.text) ? void have++ : void pieces.push({ ...p, scores: queries.map(() => 0) }));
-  for (const item of s.items) {
+  let held = 0;
+  const offer = (p: Omit<Piece, 'scores'>) => (holds(p.text) ? void held++ : void pieces.push({ ...p, scores: Array.from({ length: queries }, () => 0) }));
+  s.items.forEach((item, n) => {
     if (item.kind === 'result') {
       const call = callOf.get(item.id)?.call;
       const of = call ? ` of ${call.name} ${head(callOf.get(item.id)!.body, 160)}` : '';
       for (const part of item.parts) {
         const one = item.parts.length === 1;
         offer({
-          id: part.id, text: item.body.slice(part.from, part.to), archive: part.archive,
+          id: part.id, item: n, text: item.body.slice(part.from, part.to), archive: part.archive,
           what: one ? `tool output ${item.id}` : `part ${part.id} of tool output ${item.id}`,
           label: `output ${one ? item.id : part.id}${of}${one ? '' : `, its lines ${part.lines[0]}–${part.lines[1]}`}`,
         });
       }
     } else if (item.kind === 'call') {
-      if (item.body.length <= SMALL) continue;
+      if (item.body.length <= SMALL) return;
       offer({
-        id: 'c' + item.id.slice(1), text: head(item.body, size), archive: item.archive,
+        id: 'c' + item.id.slice(1), item: n, text: head(item.body, size), archive: item.archive,
         what: `the input of tool call ${item.id} (the text after "[call ${item.id}]")`, label: `input of tool call ${item.id}, ${item.call!.name}`,
       });
     } else {
       const who = item.kind === 'user' ? 'user' : 'assistant';
-      offer({ id: item.id, text: head(item.body, size), archive: item.archive, what: `the ${who}'s message ${item.id}`, label: `the ${who}'s message ${item.id}` });
+      offer({ id: item.id, item: n, text: head(item.body, size), archive: item.archive, what: `the ${who}'s message ${item.id}`, label: `the ${who}'s message ${item.id}` });
     }
-  }
+  });
+  return { pieces, held };
+}
+
+/** Pieces as the agent is shown them, oldest first, each under what it is and where it is in the archive. */
+export const shown = (pieces: Piece[]): string =>
+  [...pieces].sort((a, b) => a.archive[0] - b.archive[0]).map((p) => `[${p.label}; archive L${p.archive[0]}–${p.archive[1]}]\n${p.text.replace(/\n$/, '')}`).join('\n\n');
+
+/** `queries` are what the agent is asked now: the user's new message, or several things at once. Without `drex`
+ * the pieces are ranked by the words they share with each query, as a search would. */
+export async function recall(messages: Message[], drex: Drex | undefined, queries: string[], o: RecallOptions): Promise<Recalled> {
+  const started = performance.now();
+  const size = o.chunkChars ?? 2000;
+  const s = readSession(messages, size);
+  const { pieces, held: have } = candidates(s, size, o.have, queries.length);
 
   const before = drex ? { ...drex.usage } : undefined;
   if (!drex) byWords(pieces, queries);
@@ -117,13 +129,19 @@ export async function recall(messages: Message[], drex: Drex | undefined, querie
       }]),
     );
     // The questions carry what is asked, so they are long: at most 30% of a request is left to them, and they go
-    // out in as many requests as that takes.
-    const reserved = Math.min(JSON.stringify(questions).length, MAX_REQUEST_TOKENS * 0.3 * 3);
-    const answers = await drex.ask(stateFor(s, top, reserved), questions);
-    for (const p of pieces) {
-      const probabilities = (answers[p.id] as ChoiceAnswer).probabilities ?? {};
-      p.scores = queries.map((_, j) => probabilities[`q${j + 1}`] ?? 0);
-    }
+    // out in as many requests as that takes. A session longer than a request is read a stretch at a time, each
+    // stretch whole, and a piece is judged where it is read.
+    await Promise.all(
+      stretches(s, top, JSON.stringify(questions).length).map(async ({ state, items }) => {
+        const here = pieces.filter((p) => items.has(p.item));
+        if (!here.length) return;
+        const answers = await drex.ask(state, Object.fromEntries(here.map((p) => [p.id, questions[p.id]])));
+        for (const p of here) {
+          const probabilities = (answers[p.id] as ChoiceAnswer).probabilities ?? {};
+          p.scores = queries.map((_, j) => probabilities[`q${j + 1}`] ?? 0);
+        }
+      }),
+    );
   }
 
   // The best piece of each thing asked first, then each one's second best: no question takes all the room.
@@ -142,10 +160,7 @@ export async function recall(messages: Message[], drex: Drex | undefined, querie
   }
 
   const picked = [...taken.keys()].sort((a, b) => a.archive[0] - b.archive[0]);
-  const text = picked.length
-    ? 'Recalled from the session archive for what is asked now, oldest first:\n\n' +
-      picked.map((p) => `[${p.label}; archive L${p.archive[0]}–${p.archive[1]}]\n${p.text.replace(/\n$/, '')}`).join('\n\n')
-    : '';
+  const text = picked.length ? 'Recalled from the session archive for what is asked now, oldest first:\n\n' + shown(picked) : '';
   return {
     text,
     picked: picked.map((p) => ({ id: p.id, ...taken.get(p)!, archive: p.archive })),

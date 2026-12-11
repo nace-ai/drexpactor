@@ -39,6 +39,10 @@ export interface DrexOptions {
   fetch?: typeof fetch;
   /** Requests in flight at once; a paid account allows 16. */
   parallel?: number;
+  /** The coding agent the caller runs in (`pi`, `claude-code`, `codex`), sent as `X-Nace-Agent`. */
+  agent?: string;
+  /** Tries before a request that cannot get through is given up; an agent waiting on a compaction wants fewer. */
+  attempts?: number;
 }
 
 /** Drex takes a state that holds a data URL (`data:image/png;base64,…`) for media and refuses the whole request.
@@ -84,7 +88,7 @@ export class Drex {
     const started = performance.now();
     try {
       let error = 'no attempt';
-      for (let attempt = 0; attempt < 5; attempt++) {
+      for (let attempt = 0; attempt < (this.o.attempts ?? 5); attempt++) {
         let r: Response;
         try {
           r = await (this.o.fetch ?? fetch)(this.url, {
@@ -94,6 +98,7 @@ export class Drex {
               'content-type': 'application/json',
               'x-nace-client': CLIENT,
               'user-agent': CLIENT,
+              ...(this.o.agent ? { 'x-nace-agent': this.o.agent } : {}),
             },
             body: JSON.stringify({ model: this.o.model ?? 'drex-latest', state, questions }),
             signal: AbortSignal.timeout(70_000),

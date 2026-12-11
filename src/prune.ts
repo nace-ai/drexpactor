@@ -11,6 +11,11 @@ export interface PruneOptions {
   chunkChars?: number;
   /** The share of the budget given to the newest messages, kept whole whatever Drex says. */
   tailShare?: number;
+  /** The first message the host itself keeps as it is; given, it takes the place of `tailShare`. */
+  tailFrom?: number;
+  /** What the last compaction of this session decided, by unit. Drex reads what the agent still holds and all that
+   * came since: a piece cut then is not shown to it again and keeps the judgement it had. */
+  prior?: Pruned['decisions'];
   /** What the agent itself says it does next and still needs; without it Drex reads that off the session's end. */
   intent?: string;
   /** The user's message that is waiting when the compaction runs: Drex cuts with it in view. */
@@ -28,6 +33,8 @@ export interface PruneOptions {
 
 export interface Pruned {
   context: string;
+  /** The same up to the first kept message, without the opening line: what a host puts before its own tail. */
+  head: string;
   /** The compacted context as messages. */
   messages: Message[];
   archive: string;
@@ -167,7 +174,7 @@ class Draft {
   }
 
   /** The compacted session, piece by piece: cut things are notes, calls nothing needs are a count. */
-  private walk(sink: { user(m: Message): void; assistant(text: string, calls: Item[]): void; result(m: Message, text: string): void; note(text: string): void }): void {
+  private walk(sink: { user(m: Message): void; assistant(text: string, calls: Item[]): void; result(m: Message, text: string): void; note(text: string): void }, end = Infinity): void {
     let run: { names: Map<string, number>; from: number; to: number } | undefined;
     const flush = () => {
       if (!run) return;
@@ -185,6 +192,7 @@ class Draft {
       return true;
     };
     this.s.messages.forEach((m, n) => {
+      if (n >= end) return;
       const items = this.s.of[n];
       if (m.role === 'user') {
         flush();
@@ -209,15 +217,15 @@ class Draft {
     flush();
   }
 
-  /** The compacted context as one text, as the replay bench shows a session. */
-  render(): string {
+  /** The compacted context as one text, as the replay bench shows a session; `end` stops it before that message. */
+  render(end = Infinity): string {
     const lines: string[] = [];
     this.walk({
       user: (m) => lines.push(`[user] ${m.text}`),
       assistant: (text, calls) => lines.push(`[assistant] ${text}${calls.map((i) => '\n' + this.call(i)).join('')}`),
       result: (_, text) => lines.push(`[tool_result] ${text}`),
       note: (text) => lines.push(text),
-    });
+    }, end);
     return lines.join('\n');
   }
 
@@ -240,19 +248,22 @@ const HEADER =
   'The session so far, compacted: tool outputs and long tool inputs the work no longer needs were cut. A note in ' +
   'square brackets marks each cut and gives its lines in the session archive, where the full text still is.\n';
 
-/** The session as Drex reads it; when it is over Drex's request limit, the longest pieces show their two ends. */
-export function stateFor(s: Session, head: string, questionChars: number): string {
+/** The session as Drex reads it. Pieces in `hidden` (cut at an earlier compaction) are left out; when it is still
+ * over Drex's request limit, the longest pieces show their two ends. */
+export function stateFor(s: Session, head: string, questionChars: number, hidden?: Set<string>): string {
   const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(questionChars + head.length)) * 3;
-  if (s.archive.length <= room) return head + s.archive;
+  if (!hidden?.size && s.archive.length <= room) return head + s.archive;
   const all = s.archive.split('\n');
-  for (const cap of [20_000, 8_000, 3_000, 1_200, 500]) {
+  for (const cap of [Infinity, 20_000, 8_000, 3_000, 1_200, 500]) {
     const lines: string[] = [];
     let at = 0;
     for (const item of s.items) {
       for (const p of item.kind === 'result' ? item.parts : []) {
         const text = item.body.slice(p.from, p.to);
-        if (text.length <= cap) continue;
-        lines.push(...all.slice(at, p.archive[0] - 1), text.slice(0, cap / 2), `[… ${text.length - cap} chars not shown …]`, text.slice(-cap / 2));
+        const gone = hidden?.has(p.id);
+        if (!gone && text.length <= cap) continue;
+        const shown = gone ? [`[… cut at an earlier compaction: ${text.length} chars not shown …]`] : [text.slice(0, cap / 2), `[… ${text.length - cap} chars not shown …]`, text.slice(-cap / 2)];
+        lines.push(...all.slice(at, p.archive[0] - 1), ...shown);
         at = p.archive[1];
       }
     }
@@ -263,14 +274,40 @@ export function stateFor(s: Session, head: string, questionChars: number): strin
   // Many small pieces make more questions than one request holds beside the session: they go out in several
   // requests, each with the session and at most 30% of questions.
   const share = MAX_REQUEST_TOKENS * 0.3 * 3;
-  if (questionChars > share) return stateFor(s, head, share);
+  if (questionChars > share) return stateFor(s, head, share, hidden);
   throw new Error('the session does not fit a Drex request even with its outputs cut to their ends');
+}
+
+/** A session over Drex's request limit, as consecutive stretches that each fit a request with `head` and the
+ * questions about it; `items` are the indexes in `s.items` each stretch holds whole. One stretch when it all fits. */
+export function stretches(s: Session, head: string, questionChars: number): { state: string; items: Set<number> }[] {
+  const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(Math.min(questionChars, MAX_REQUEST_TOKENS * 0.3 * 3) + head.length)) * 3;
+  const every = new Set(s.items.keys());
+  if (s.archive.length <= room) return [{ state: head + s.archive, items: every }];
+  const all = s.archive.split('\n');
+  const out: { state: string; items: Set<number> }[] = [];
+  let from = 0, size = 0, items = new Set<number>();
+  const close = (to: number) => {
+    // An item longer than a request by itself is shown as far as it fits.
+    if (items.size) out.push({ state: head + all.slice(from, to).join('\n').slice(0, room), items });
+    from = to;
+    size = 0;
+    items = new Set();
+  };
+  s.items.forEach((item, n) => {
+    const chars = all.slice(item.archive[0] - 1, item.archive[1]).reduce((sum, l) => sum + l.length + 1, 0);
+    if (size + chars > room) close(item.archive[0] - 1);
+    items.add(n);
+    size += chars;
+  });
+  close(all.length);
+  return out;
 }
 
 export async function prune(messages: Message[], drex: Drex | undefined, o: PruneOptions): Promise<Pruned> {
   const started = performance.now();
   const s = readSession(messages, o.chunkChars ?? Infinity, o.texts === 'drex');
-  const tail = newest(messages, (o.tailShare ?? 0.25) * o.budget);
+  const tail = o.tailFrom ?? newest(messages, (o.tailShare ?? 0.25) * o.budget);
   const w = WORDINGS[o.wording ?? 'v1'];
   const against = o.intent
     ? ' Judge it against what the agent says it does next (at the top) and the session.'
@@ -286,10 +323,17 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   const d = new Draft(s);
 
   const questions: Record<string, Question> = {};
+  const hidden = new Set<string>();
   const add = (unit: Omit<Unit, 'needed' | 'gist' | 'level'>, what: string) => {
     const whole: Unit = { ...unit, needed: 0, gist: 0, level: 'cut' };
     d.units.set(unit.id, whole);
     d.pairs.get(unit.item.id)?.units.push(whole);
+    const before = o.prior?.[unit.id];
+    if (before?.level === 'cut' && unit.part) {
+      Object.assign(whole, { needed: before.needed, gist: before.gist });
+      hidden.add(unit.id);
+      return;
+    }
     questions[unit.id] = w.criteria
       ? { type: 'choice', instructions: `${w.lead} Judge ${what}: ${w.ask}${against}`, criteria: w.criteria }
       : { type: 'noul', instructions: `${w.lead} About ${what}: ${w.ask}${against}` };
@@ -317,8 +361,8 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   }
 
   const before = drex ? { ...drex.usage } : undefined;
-  if (rank !== 'recency' && Object.keys(questions).length) {
-    const answers = await drex!.ask(stateFor(s, head, JSON.stringify(questions).length), questions);
+  if (rank !== 'recency') {
+    const answers = Object.keys(questions).length ? await drex!.ask(stateFor(s, head, JSON.stringify(questions).length, hidden), questions) : {};
     for (const [id, a] of Object.entries(answers)) {
       const p = a.type === 'noul' ? { needed: a.noul, gist: 0 } : ((a as ChoiceAnswer).probabilities ?? {});
       Object.assign(d.units.get(id)!, { needed: p.needed ?? p.keep ?? 0, gist: p.gist ?? 0 });
@@ -379,6 +423,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   const all = [...d.units.values()];
   return {
     context: HEADER + context,
+    head: d.render(tail),
     messages: d.messages(),
     archive: s.archive,
     decisions: Object.fromEntries(all.map((u) => [u.id, { needed: u.needed, gist: u.gist, level: u.level, size: u.size, msg: u.item.msg }])),
