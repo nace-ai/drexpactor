@@ -98,7 +98,7 @@ the start of the session better: of questions about the oldest third, it answers
 | Newest turns | **recall on Drex** | 97% | 2.1 | 55.0K |
 | **Drex's cut** | **recall on Drex** | **98%** | **1.7** | **47.0K** |
 
-**Against other approaches**, on the same sessions:
+**Against other approaches.** fast-jev-compaction on all 80 sessions, the other two on the 50 Intern sessions:
 
 | approach | questions answered | Drex's cut |
 | --- | --- | --- |
