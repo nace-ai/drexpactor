@@ -239,7 +239,7 @@ const HEADER =
   'square brackets marks each cut and gives its lines in the session archive, where the full text still is.\n';
 
 /** The session as Drex reads it; when it is over Drex's request limit, the longest pieces show their two ends. */
-function stateFor(s: Session, intent: string | undefined, questionChars: number): string {
+export function stateFor(s: Session, intent: string | undefined, questionChars: number): string {
   const head = intent ? `<what the agent says it does next>\n${intent}\n</what the agent says it does next>\n\n` : '';
   const room = (MAX_REQUEST_TOKENS * 0.9 - drexTokens(questionChars + head.length)) * 3;
   if (s.archive.length <= room) return head + s.archive;
@@ -259,6 +259,10 @@ function stateFor(s: Session, intent: string | undefined, questionChars: number)
     const state = head + lines.join('\n');
     if (state.length <= room) return state;
   }
+  // Many small pieces make more questions than one request holds beside the session: they go out in several
+  // requests, each with the session and at most 30% of questions.
+  const share = MAX_REQUEST_TOKENS * 0.3 * 3;
+  if (questionChars > share) return stateFor(s, intent, share);
   throw new Error('the session does not fit a Drex request even with its outputs cut to their ends');
 }
 

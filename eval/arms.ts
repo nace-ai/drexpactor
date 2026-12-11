@@ -6,6 +6,7 @@ import { Drex } from '../src/drex.ts';
 import { CHARS_PER_TOKEN, rendered, type Message } from '../src/messages.ts';
 import { newest, prune, type PruneOptions } from '../src/prune.ts';
 import { brief, fresh } from '../src/brief.ts';
+import { recall } from '../src/recall.ts';
 import { BENCH, REPLAY, allCases, env, loadPrefix, readJson, writeJson, type Case, type Model } from './lib.ts';
 import { selfedit } from './selfedit.ts';
 
@@ -213,9 +214,33 @@ const hybrid =
     return { context: `${notes}\n\n${r.context}`, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: made.stats.llmUsd, notesTokens: notes.length / CHARS_PER_TOKEN } as ArmOutput['stats'] };
   };
 
+/** What is asked now decides what comes back: another arm's context (`on=`), with the pieces Drex recalls for the
+ * case's questions appended, or with `for=message` for the user's next message. The share after `@` is the room
+ * for what is recalled. `by=words` ranks by shared words in place of Drex: the same thing done by search.
+ * It sees the questions (never their answers), so it is compared with the lookup protocol, not with context alone. */
+const recalling =
+  (o: Options): Arm =>
+  async (input) => {
+    const on = String(o.on ?? 'spans~traces=drex/15').replaceAll('~', ':').replaceAll('/', '@').replaceAll('^', '+');
+    const path = join(BENCH, 'ctx', on, `${input.c.id}.json`);
+    if (!existsSync(path)) throw new Error(`no ${on} context for ${input.c.id}`);
+    const base = readJson(path);
+    const queries = o.for === 'message' ? [input.c.message] : input.c.questions.map((q) => q.question);
+    const r = await recall(input.prefix, o.by === 'words' ? undefined : drex(), queries, {
+      budget: input.budget, have: base.context, per: o.per as number | undefined, floor: o.floor as number | undefined,
+    });
+    return {
+      context: r.text ? `${base.context}\n\n${r.text}` : base.context,
+      archive: base.archive,
+      decisions: r.picked,
+      stats: { ...r.stats, baseTokens: base.context.length / CHARS_PER_TOKEN, baseUsd: (base.stats.drexUsd ?? 0) + (base.stats.llmUsd ?? 0) },
+    };
+  };
+
 export const ARMS: Record<string, (o: Options) => Arm> = {
   twice,
   hybrid,
+  recall: recalling,
   fjc,
   intent,
   brief: briefed(false),
