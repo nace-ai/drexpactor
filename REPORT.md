@@ -61,6 +61,7 @@ Arm names in the tables, and what they are in the code:
 | self-edit | `selfedit` | the agent rewrites its own transcript with a sandboxed shell (FreeHand's prompt) |
 | notes + Drex cut | `hybrid` | the self-edit notes (at most half the budget), then Drex's cut of the session |
 | brief + Drex cut | `hybrid:notes=brief` | the same with the model-written brief as the notes |
+| brief from Drex's 35% cut + Drex cut | `distilled` | the same, the brief written from Drex's 35% cut and not from the whole session |
 | fast-jev-compaction | `fjc` | `fast-jev-compaction@0.4.1` unchanged, Drex as its asker |
 | automatic recall | `recall` | a 15% context plus the pieces Drex picks for the questions, appended |
 | recall tool | `--tool recall` | the agent calls `recall(questions)`; Drex picks the passages |
