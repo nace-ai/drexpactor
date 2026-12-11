@@ -1,7 +1,7 @@
 # drex-compact: what the candidates scored
 
-Eleven ways to compact a coding agent's context were run on the same 100 cut sessions. Every candidate uses Drex;
-the controls are plain truncation, Intern's LLM summary, fast-jev-compaction pointed at Drex, and a self-editing
+Ways to compact a coding agent's context with Drex were run against four controls on the same 100 cut sessions.
+The controls are plain truncation, Intern's LLM summary, fast-jev-compaction pointed at Drex, and a self-editing
 agent in the style of FreeHand. Nothing here is published: the cases are private sessions and stay in `.bench/`.
 
 ## What came out
@@ -23,8 +23,8 @@ agent in the style of FreeHand. Nothing here is published: the cases are private
 6. **Compacting again costs about a point each time.** So compact late and rarely, and let recall cover the rest.
 
 Proposed shape for the repo, from these: **cut and recall, two decisions and no rewriting**, with the notes as an
-option for hosts that can pay one model call. The lines that can be said in public are in "What the numbers
-support" below.
+option for hosts that can pay one model call. What the numbers would support in public is under "What the
+numbers support" below.
 
 ## How it was measured
 
