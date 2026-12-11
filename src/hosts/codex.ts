@@ -1,4 +1,4 @@
-/** A Codex rollout (`~/.codex/sessions/…/rollout-*.jsonl`) as drex-compact reads it. Codex says the format is not a
+/** A Codex rollout (`~/.codex/sessions/…/rollout-*.jsonl`) as Drexpactor reads it. Codex says the format is not a
  * stable interface: a record this does not know is passed over. */
 import type { Message } from '../messages.ts';
 import type { Transcript } from './claude.ts';

@@ -98,13 +98,13 @@ node eval/run.ts report  --arm "$ARMS"
 | --- | --- |
 | `full` | the whole history: the reference |
 | `truncate@35` | the newest turns that fit in 35% of the window |
-| `cut@35` | **Drex's cut** at 35%: what drex-compact does |
+| `cut@35` | **Drex's cut** at 35%: what Drexpactor does |
 | `truncate@15`, `cut@15` | the same two at 15% |
 
 ### 4. With recall
 
 The same questions from the 15% contexts, with the old session in reach. `--tool recall` gives the model
-drex-compact's `recall`. `--lookup` gives it `grep` and `read` over the archived session, which is what an agent
+Drexpactor's `recall`. `--lookup` gives it `grep` and `read` over the archived session, which is what an agent
 has without it. `--tool words` is `recall` with a word search in Drex's place: the control for whether Drex or the tool
 makes the difference.
 

@@ -126,17 +126,17 @@ async function replay(): Promise<void> {
   for (const c of cases) {
     const out = join(OUT, `replay-${c.id}@${keep}.json`);
     if (existsSync(out)) continue;
-    const scratch = mkdtempSync(join(tmpdir(), 'drex-compact-live-'));
+    const scratch = mkdtempSync(join(tmpdir(), 'drexpactor-live-'));
     const file = sessionUpToCut(c, scratch);
     // The case's window stands in for the model's: the budget is then the eval's, `keep` of that window.
-    const pi = new Pi(scratch, ['--session', file, '--no-builtin-tools'], { DREX_COMPACT_AT: String((c as any).window), DREX_COMPACT_KEEP: keep, DREX_COMPACT_HOME: join(scratch, 'home') });
+    const pi = new Pi(scratch, ['--session', file, '--no-builtin-tools'], { DREXPACTOR_AT: String((c as any).window), DREXPACTOR_KEEP: keep, DREXPACTOR_HOME: join(scratch, 'home') });
     try {
       // The stored session carries what its own turns cost: only what is added here is this run's.
       const before = (await pi.send({ type: 'get_session_stats' })).cost ?? 0;
       const started = performance.now();
       const compacted = await pi.send({ type: 'compact' });
       const seconds = (performance.now() - started) / 1000;
-      if (!compacted.details?.drexCompact) throw new Error(`${c.id}: pi compacted by itself: ${JSON.stringify(pi.events.filter((e) => e.type === 'extension_ui_request').slice(-2))}`);
+      if (!compacted.details?.drexpactor) throw new Error(`${c.id}: pi compacted by itself: ${JSON.stringify(pi.events.filter((e) => e.type === 'extension_ui_request').slice(-2))}`);
       const listed = c.questions.map((q, n) => `${n + 1}. ${q.question}`).join('\n');
       await pi.prompt(
         `Answer these questions about the session, each in a sentence or two. Use your context, and recall what your context does not tell you. If neither tells you, answer "not in my context" rather than guess.\n\n${listed}\n\n` +
@@ -155,7 +155,7 @@ async function replay(): Promise<void> {
       charge('live replay', usd);
       writeJson(out, {
         id: c.id, session_tokens: (c as any).tokens, window: (c as any).window, keep: Number(keep), compact_seconds: seconds, tokens_before: compacted.tokensBefore, tokens_after: compacted.estimatedTokensAfter,
-        drex: compacted.details.drexCompact.stats, recalls: recalls.length, recall_questions: recalls.map((e) => e.args?.questions), answers, grades: graded.json.C1, pi_usd: usd,
+        drex: compacted.details.drexpactor.stats, recalls: recalls.length, recall_questions: recalls.map((e) => e.args?.questions), answers, grades: graded.json.C1, pi_usd: usd,
       });
       console.log(`${c.id}: ${compacted.tokensBefore} -> ${compacted.estimatedTokensAfter} tokens in ${seconds.toFixed(1)}s, ${recalls.length} recall calls, grades ${graded.json.C1.join(' ')}`);
     } catch (e) {
@@ -188,11 +188,11 @@ async function replay(): Promise<void> {
 
 async function task(): Promise<void> {
   const at = flag('at', '30000');
-  const scratch = mkdtempSync(join(tmpdir(), 'drex-compact-task-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'drexpactor-task-'));
   for (const d of ['src', 'eval', 'test', 'pi']) cpSync(join(ROOT, d), join(scratch, d), { recursive: true });
   cpSync(join(ROOT, 'package.json'), join(scratch, 'package.json'));
   for (const key of ['live.ts', 'hosts.ts']) rmSync(join(scratch, 'eval', key)); // they hold these questions and their answers
-  const pi = new Pi(scratch, ['--session-dir', join(scratch, '.sessions'), '--tools', 'read,bash,write,recall'], { DREX_COMPACT_AT: at, DREX_COMPACT_HOME: join(scratch, 'home') });
+  const pi = new Pi(scratch, ['--session-dir', join(scratch, '.sessions'), '--tools', 'read,bash,write,recall'], { DREXPACTOR_AT: at, DREXPACTOR_HOME: join(scratch, 'home') });
   const ask = `Read every .ts file under src/, eval/ and pi/ in full with the read tool, one file a call, src/ first, in alphabetical order. Do not use bash to read them, do not skip any, and read each file once only: for anything in a file you have already read, use your context or recall. ` +
     `Only when you have read them all, write ANSWERS.md with the answers to these, each on its own line as "<number>. <answer>":\n` +
     `1. In src/drex.ts, the exact value of MAX_QUESTIONS.\n2. In src/drex.ts, the HTTP status codes in RETRIED, ascending, comma-separated.\n` +
@@ -217,11 +217,11 @@ async function task(): Promise<void> {
     mkdirSync(OUT, { recursive: true });
     writeJson(join(OUT, `task@${at}.json`), {
       at: Number(at), seconds: (performance.now() - started) / 1000, turns: pi.events.filter((e) => e.type === 'turn_end').length, reads: reads.length,
-      compactions: made.map((e) => ({ by_drex: Boolean(e.details?.drexCompact), first_kept: e.firstKeptEntryId, summary_tokens: Math.round(e.summary.length / 3), stats: e.details?.drexCompact?.stats })),
+      compactions: made.map((e) => ({ by_drex: Boolean(e.details?.drexpactor), first_kept: e.firstKeptEntryId, summary_tokens: Math.round(e.summary.length / 3), stats: e.details?.drexpactor?.stats })),
       compaction_events: compactions.length, recalls: recalls.map((e) => e.args?.questions), answers, right: got, context_now: stats.contextUsage, pi_usd: stats.cost,
       notices: pi.events.filter((e) => e.type === 'extension_ui_request' && e.method === 'notify').map((e) => e.message),
     });
-    console.log(`task: ${reads.length} files read in ${pi.events.filter((e) => e.type === 'turn_end').length} turns; ${made.length} compactions (${made.filter((e) => e.details?.drexCompact).length} by Drex); ${recalls.length} recall calls; answers right ${got.filter(Boolean).length} of ${want.length}; $${(stats.cost ?? 0).toFixed(2)}`);
+    console.log(`task: ${reads.length} files read in ${pi.events.filter((e) => e.type === 'turn_end').length} turns; ${made.length} compactions (${made.filter((e) => e.details?.drexpactor).length} by Drex); ${recalls.length} recall calls; answers right ${got.filter(Boolean).length} of ${want.length}; $${(stats.cost ?? 0).toFixed(2)}`);
     console.log(answers);
   } catch (e) {
     console.log(`FAILED task: ${e instanceof Error ? e.message : e}\n${pi.stderr.slice(-800)}`);

@@ -1,4 +1,4 @@
-/** A pi session as drex-compact reads it: the entries of one branch, from the session file or `getBranch()`. */
+/** A pi session as Drexpactor reads it: the entries of one branch, from the session file or `getBranch()`. */
 import type { Message, ToolCall } from '../messages.ts';
 
 const IMAGE_CHARS = 4_500; // an image counted as 1,500 tokens

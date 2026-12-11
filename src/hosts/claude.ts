@@ -1,4 +1,4 @@
-/** A Claude Code transcript (`~/.claude/projects/<project>/<session>.jsonl`) as drex-compact reads it. */
+/** A Claude Code transcript (`~/.claude/projects/<project>/<session>.jsonl`) as Drexpactor reads it. */
 import type { Message } from '../messages.ts';
 
 const IMAGE_CHARS = 4_500; // an image counted as 1,500 tokens

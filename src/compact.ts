@@ -25,8 +25,8 @@ export interface Compacted {
   stats: Pruned['stats'];
 }
 
-/** Where drex-compact keeps a session's archive and state, whatever the agent. */
-export const home = (): string => process.env.DREX_COMPACT_HOME || join(homedir(), '.drex-compact');
+/** Where Drexpactor keeps a session's archive and state, whatever the agent. */
+export const home = (): string => process.env.DREXPACTOR_HOME || join(homedir(), '.drexpactor');
 export const archivePath = (session: string): string => join(home(), 'archives', `${session.replace(/[^\w.-]/g, '_')}.txt`);
 
 /** A file under `home()`, for its owner only: a session can hold secrets, and this is a second copy of it. */
@@ -87,6 +87,6 @@ export async function compact(messages: Message[], drex: Drex, o: { budget: numb
 /** What a host tells its agent above the cut session. */
 export const preface = (archive: string, how: string): string =>
   'What follows is not a summary. It is the session before this point in its own words, cut to size by Drex ' +
-  '(drex-compact): tool outputs and long tool inputs the work no longer needs were taken out. A note in square ' +
+  '(drexpactor): tool outputs and long tool inputs the work no longer needs were taken out. A note in square ' +
   'brackets marks each cut and gives its lines in the session archive, where the full text still is.\n' +
   `To get something back: ${how} The archive is the file ${archive}, readable by line number.`;
