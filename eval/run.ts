@@ -10,6 +10,7 @@ import { keyTerms, retention } from './terms.ts';
 import {
   BENCH, Model, PROMPTS, REPLAY, fill, interval, loadPrefix, mean, median, pool, readJson, rng, selectCases, spent,
   tuningIds, allCases, writeJson, type Case,
+  QUESTIONS, parts,
 } from './lib.ts';
 
 const argv = process.argv.slice(2);
@@ -47,6 +48,7 @@ async function compact(): Promise<void> {
       const budget = like ? readJson(ctxPath(like, c.id)).context.length / 3 : share * c.window;
       const out: ArmOutput = await arm({ c, prefix: loadPrefix(c), budget, share, model });
       out.stats.seconds ||= (performance.now() - started) / 1000;
+      delete out.messages; // the text is what is answered from
       writeJson(dest, { arm: spec, id: c.id, budget, ...out });
       console.log(
         `[${spec}] ${c.id}: ${Math.round(out.context.length / 3000)}K of ${Math.round(budget / 1000)}K, ` +
@@ -176,6 +178,11 @@ async function answer(): Promise<void> {
       const head: [string, string][] = [['developer', PROMPTS.BRIEF], ['user', `<context>\n${context}\n</context>`]];
       const key = createHash('sha1').update(`${c.id}/${spec}`).digest('hex').slice(0, 16);
       const out = { arm: spec, context_chars: context.length, usd: 0, ...had };
+      const theirs = REPLAY_ARM[spec] && c.source === 'intern' ? join(REPLAY, 'out', REPLAY_ARM[spec], `${c.id}.json`) : '';
+      if (mode !== 'probes' && out.reply === undefined && theirs && existsSync(theirs)) {
+        // The replay run answered this very context with this prompt and model: its reply is used, not paid for again.
+        Object.assign(out, { reply: readJson(theirs).reply, reply_from: 'replay run' });
+      }
       if (mode !== 'probes' && out.reply === undefined) {
         const r = await model.ask([...head, ['user', fill(PROMPTS.CONTINUE, { message: c.message })]], {
           purpose: `reply ${spec}`, cacheKey: key,
@@ -196,6 +203,58 @@ async function answer(): Promise<void> {
     (j) => `${j.spec} ${j.c.id}`,
   );
   console.log(`spent $${spent().toFixed(2)} so far`);
+}
+
+/** The arms whose context is, character for character, one the replay run already replied from. */
+const REPLAY_ARM: Record<string, string> = { full: 'full', 'truncate@35': 'truncate', 'intern-main': 'main', 'intern-main15': 'main15' };
+
+const judgePath = (id: string) => join(BENCH, 'judge', flag('tag', 'final'), `${id}.json`);
+
+/** The next step: every arm's reply to the user's next message, scored 0-3 against what really happened next by a
+ * judge that reads the whole history and does not know which arm wrote which (the replay bench's judge). */
+async function judge(): Promise<void> {
+  const model = new Model(parallel);
+  await pool(
+    cases(),
+    parallel,
+    async (c) => {
+      if (existsSync(judgePath(c.id))) return;
+      const have = arms.filter((a) => existsSync(ansPath(a, c.id)) && readJson(ansPath(a, c.id)).reply !== undefined);
+      if (!have.includes('full') || have.length < 2) return console.log(`not judged ${c.id}: replies from ${have.join() || 'none'}`);
+      const next = rng(c.id);
+      const order = [...have].sort().map((a) => [next(), a] as const).sort((x, y) => x[0] - y[0]).map(([, a]) => a);
+      const labels = order.map((_, n) => `C${n + 1}`);
+      const shown = order.map((a, i) => `<candidate ${labels[i]}>\n${readJson(ansPath(a, c.id)).reply}\n</candidate ${labels[i]}>`).join('\n\n');
+      const one = { type: 'object', additionalProperties: false, required: ['lapses', 'score'],
+        properties: { lapses: { type: 'array', items: { type: 'string' } }, score: { type: 'integer', enum: [0, 1, 2, 3] } } };
+      const schema = { type: 'object', additionalProperties: false, required: ['relevant', ...labels],
+        properties: { relevant: { type: 'array', items: { type: 'string' } }, ...Object.fromEntries(labels.map((l) => [l, one])) } };
+      const r = await model.ask(
+        [['user', fill(PROMPTS.JUDGE, { prefix: rendered(loadPrefix(c)), message: c.message, future: c.future, candidates: shown })]],
+        { purpose: 'judge', schema, effort: 'high' },
+      );
+      writeJson(judgePath(c.id), { relevant: r.json.relevant, usd: r.usd, arms: Object.fromEntries(order.map((a, i) => [a, r.json[labels[i]]])) });
+      console.log(`judged ${c.id}: ${order.length} arms, $${r.usd.toFixed(3)}`);
+    },
+    (c) => c.id,
+  );
+  console.log(`spent $${spent().toFixed(2)} so far`);
+}
+
+function judged(): void {
+  const rows = cases().filter((c) => existsSync(judgePath(c.id))).map((c) => readJson(judgePath(c.id)).arms as Record<string, { score: number; lapses: string[] }>);
+  console.log(`${flag('split', 'dev')}: ${rows.length} cases judged`);
+  console.log('| arm | cases | next step (0-3) | vs full [95% CI] | lapse (≤1) |');
+  console.log('|---|---|---|---|---|');
+  for (const arm of arms) {
+    const mine = rows.filter((r) => r[arm]);
+    if (!mine.length) continue;
+    const scores = mine.map((r) => r[arm].score);
+    console.log(
+      `| ${arm} | ${mine.length} | ${mean(scores).toFixed(2)} | ${arm === 'full' ? '–' : interval(mine.map((r) => r[arm].score - r.full.score))} ` +
+        `| ${((scores.filter((x) => x <= 1).length / scores.length) * 100).toFixed(0)}% |`,
+    );
+  }
 }
 
 const GRADES = ['correct', 'partial', 'wrong', 'abstained'];
@@ -283,27 +342,6 @@ function parity(): void {
   setTimeout(() => console.log(off ? `${off} differ` : 'full and truncate match the replay run on every case'), 3000);
 }
 
-/** The history in three parts by size, for the questions' writer to spread them (the replay bench's `parts`). */
-function parts(messages: Message[]): string {
-  const total = messages.reduce((n, m) => n + tokens(m), 0);
-  const out: Message[][] = [[], [], []];
-  let part = 0, acc = 0;
-  for (const m of messages) {
-    if (acc > (total * (part + 1)) / 3 && part < 2) part++;
-    out[part].push(m);
-    acc += tokens(m);
-  }
-  return out.map((ms, n) => `<part_${n + 1}>\n${rendered(ms)}\n</part_${n + 1}>`).join('\n\n');
-}
-
-const QUESTIONS = {
-  type: 'object', additionalProperties: false, required: ['questions'],
-  properties: { questions: { type: 'array', items: {
-    type: 'object', additionalProperties: false, required: ['question', 'answer', 'part', 'kind'],
-    properties: { question: { type: 'string' }, answer: { type: 'string' }, part: { type: 'integer', enum: [1, 2, 3] }, kind: { type: 'string' } },
-  } } },
-};
-
 /** Five more questions a case, written as the first five were and told not to repeat them. */
 async function questions(): Promise<void> {
   const model = new Model(parallel);
@@ -387,7 +425,7 @@ function split(): void {
   console.log([...tune].join(' '));
 }
 
-const steps: Record<string, () => unknown> = { compact, answer, grade, report, parity, split, sizes, questions, diag };
+const steps: Record<string, () => unknown> = { compact, answer, grade, judge, judged, report, parity, split, sizes, questions, diag };
 if (!steps[step]) {
   console.log(`steps: ${Object.keys(steps).join(', ')}`);
   process.exit(1);

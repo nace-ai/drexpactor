@@ -23,6 +23,8 @@ export interface PruneOptions {
 
 export interface Pruned {
   context: string;
+  /** The compacted context as messages. */
+  messages: Message[];
   archive: string;
   stats: Record<string, number>;
   /** Per unit asked about: Drex's probabilities and what became of it. */
@@ -134,15 +136,14 @@ class Draft {
     return `${head}${item.body.slice(0, HEAD)}… (${item.body.length - HEAD} more chars; archive L${item.archive[0]}–${item.archive[1]})]`;
   }
 
-  /** The compacted context, as the replay bench shows a session; cut things are notes, dead calls a count. */
-  render(): string {
-    const lines: string[] = [];
+  /** The compacted session, piece by piece: cut things are notes, calls nothing needs are a count. */
+  private walk(sink: { user(m: Message): void; assistant(text: string, calls: Item[]): void; result(m: Message, text: string): void; note(text: string): void }): void {
     let run: { names: Map<string, number>; from: number; to: number } | undefined;
     const flush = () => {
       if (!run) return;
       const n = [...run.names.values()].reduce((a, b) => a + b, 0);
       const names = [...run.names].map(([name, k]) => (k > 1 ? `${name} ×${k}` : name)).join(', ');
-      lines.push(`[… ${n} tool call${n > 1 ? 's' : ''} omitted (${names}); archive L${run.from}–${run.to} …]`);
+      sink.note(`[… ${n} tool call${n > 1 ? 's' : ''} omitted (${names}); archive L${run.from}–${run.to} …]`);
       run = undefined;
     };
     const gone = (item: Item): boolean => {
@@ -157,7 +158,7 @@ class Draft {
       const items = this.s.of[n];
       if (m.role === 'user') {
         flush();
-        lines.push(`[user] ${m.text}`);
+        sink.user(m);
       } else if (m.role === 'assistant') {
         const calls = items.filter((i) => i.kind === 'call');
         const kept = calls.filter((i) => !this.pairs.get(i.id)?.gone);
@@ -167,16 +168,41 @@ class Draft {
           const shown = text && this.shortened.has(text.id)
             ? `${m.text.slice(0, HEAD)}… (${m.text.length - HEAD} more chars; archive L${text.archive[0]}–${text.archive[1]})`
             : m.text;
-          lines.push(`[assistant] ${shown}${kept.map((i) => '\n' + this.call(i)).join('')}`);
+          sink.assistant(shown, kept);
         }
         calls.forEach(gone);
       } else if (!gone(items[0])) {
         flush();
-        lines.push(`[tool_result] ${this.result(items[0])}`);
+        sink.result(m, this.result(items[0]));
       }
     });
     flush();
+  }
+
+  /** The compacted context as one text, as the replay bench shows a session. */
+  render(): string {
+    const lines: string[] = [];
+    this.walk({
+      user: (m) => lines.push(`[user] ${m.text}`),
+      assistant: (text, calls) => lines.push(`[assistant] ${text}${calls.map((i) => '\n' + this.call(i)).join('')}`),
+      result: (_, text) => lines.push(`[tool_result] ${text}`),
+      note: (text) => lines.push(text),
+    });
     return lines.join('\n');
+  }
+
+  /** The same as messages, for a host that keeps a list of them, and for compacting again later. A cut input
+   * becomes its shortened text; a count of omitted calls is a note in the user's turn that the user did not write. */
+  messages(): Message[] {
+    const out: Message[] = [];
+    this.walk({
+      user: (m) => out.push(m),
+      assistant: (text, calls) =>
+        out.push({ role: 'assistant', text, calls: calls.map((i) => (this.level('c' + i.id.slice(1)) === 'whole' ? i.call! : { ...i.call!, args: this.call(i).slice(`[tool_use: ${i.call!.name} `.length, -1) })) }),
+      result: (m, text) => out.push({ ...m, text } as Message),
+      note: (text) => out.push({ role: 'user', text, own: false }),
+    });
+    return out;
   }
 }
 
@@ -300,6 +326,7 @@ export async function prune(messages: Message[], drex: Drex | undefined, o: Prun
   const all = [...d.units.values()];
   return {
     context: HEADER + context,
+    messages: d.messages(),
     archive: s.archive,
     decisions: Object.fromEntries(all.map((u) => [u.id, { needed: u.needed, gist: u.gist, level: u.level, size: u.size, msg: u.item.msg }])),
     stats: {

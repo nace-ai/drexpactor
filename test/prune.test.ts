@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Drex, Question } from '../src/drex.ts';
-import type { Message } from '../src/messages.ts';
+import { rendered, type Message } from '../src/messages.ts';
 import { prune } from '../src/prune.ts';
 
 const big = (tag: string) => Array.from({ length: 60 }, (_, n) => `${tag} line ${n} ${'.'.repeat(40)}`).join('\n');
@@ -59,4 +59,11 @@ test('ranked by recency it asks Drex nothing', async () => {
   const r = await prune(session, fake(asked), { budget: 1500, tailShare: 0, rank: 'recency' });
   assert.deepEqual(asked, []);
   assert.ok(r.context.includes(big('LIVE')));
+});
+
+test('the compacted messages read the same as the compacted text, and can be compacted again', async () => {
+  const r = await prune(session, fake(), { budget: 1500, tailShare: 0, traces: 'drex' });
+  assert.ok(rendered(r.messages).replace('[user] […', '[…') === r.context.slice(r.context.indexOf('\n') + 1)); // a note is a user turn there
+  const again = await prune(r.messages, fake(), { budget: 1500, tailShare: 0, traces: 'drex' });
+  assert.ok(again.context.includes(big('LIVE')) && again.context.includes('Never edit src/generated.'));
 });

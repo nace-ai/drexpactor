@@ -6,7 +6,7 @@ import { Drex } from '../src/drex.ts';
 import { rendered, type Message } from '../src/messages.ts';
 import { newest, prune, type PruneOptions } from '../src/prune.ts';
 import { brief, fresh } from '../src/brief.ts';
-import { BENCH, REPLAY, env, readJson, writeJson, type Case, type Model } from './lib.ts';
+import { BENCH, REPLAY, allCases, env, loadPrefix, readJson, writeJson, type Case, type Model } from './lib.ts';
 import { selfedit } from './selfedit.ts';
 
 export interface ArmInput {
@@ -20,6 +20,8 @@ export interface ArmInput {
 
 export interface ArmOutput {
   context: string;
+  /** The context as messages, where the arm keeps the session's shape: what a second compaction starts from. */
+  messages?: Message[];
   /** The old session as a text file the answering model may search in the lookup protocol. */
   archive?: string;
   /** Whatever the arm decided per unit, kept for diagnosis. */
@@ -54,7 +56,7 @@ const pruned =
   (o: Options): Arm =>
   async ({ prefix, budget }) => {
     const r = await prune(prefix, drex(), { budget, ...base, ...(o as Partial<PruneOptions>) });
-    return { context: r.context, archive: r.archive, stats: r.stats as ArmOutput['stats'], decisions: r.decisions };
+    return { context: r.context, messages: r.messages, archive: r.archive, stats: r.stats as ArmOutput['stats'], decisions: r.decisions };
   };
 
 /** An arm of the earlier replay run, as that run left it: the context Intern's own compaction produced. */
@@ -143,7 +145,7 @@ const intent =
   async (input) => {
     const said = await asked('intent', INTENT, input);
     const r = await prune(input.prefix, drex(), { budget: input.budget, chunkChars: 2000, traces: 'drex', intent: said.text, ...(o as Partial<PruneOptions>) });
-    return { context: r.context, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: said.usd } as ArmOutput['stats'] };
+    return { context: r.context, messages: r.messages, archive: r.archive, decisions: r.decisions, stats: { ...r.stats, llmUsd: said.usd } as ArmOutput['stats'] };
   };
 
 const BRIEF =
@@ -177,7 +179,24 @@ const restarted =
     return { context: r.context, archive: r.archive, stats: r.stats as ArmOutput['stats'] };
   };
 
+/** The drift check: `twice:of=spans~traces=drex` compacts the session at its earlier cut with that arm, carries on
+ * to this cut with what was left, and compacts again. In `of`, `~` stands for `:` and `^` for `+`. */
+const twice =
+  (o: Options): Arm =>
+  async (input) => {
+    const inner = parseArm(String(o.of).replaceAll('~', ':').replaceAll('^', '+')).arm;
+    const earlier = allCases().filter((c) => c.session === input.c.session && c.cut < input.c.cut).sort((a, b) => b.cut - a.cut)[0];
+    if (!earlier) throw new Error(`${input.c.id} has no earlier cut in its session`);
+    const before = loadPrefix(earlier);
+    if (rendered(before) !== rendered(input.prefix.slice(0, before.length))) throw new Error(`${earlier.id} is not the start of ${input.c.id}`);
+    const one = await inner({ ...input, c: earlier, prefix: before, budget: input.share * earlier.window });
+    const carried: Message[] = one.messages ?? [{ role: 'user', own: false, text: one.context }];
+    const two = await inner({ ...input, prefix: [...carried, ...input.prefix.slice(before.length)] });
+    return { ...two, stats: { ...two.stats, firstCut: earlier.id, firstTokens: one.context.length / 3, llmUsd: ((one.stats.llmUsd as number) ?? 0) + ((two.stats.llmUsd as number) ?? 0) || undefined } };
+  };
+
 export const ARMS: Record<string, (o: Options) => Arm> = {
+  twice,
   fjc,
   intent,
   brief: briefed(false),

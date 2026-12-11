@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, write
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fromIntern, type Message } from '../src/messages.ts';
+import { fromIntern, rendered, tokens, type Message } from '../src/messages.ts';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BENCH = join(ROOT, '.bench');
@@ -301,3 +301,26 @@ export function interval(diffs: number[], digits = 2): string {
   const f = (x: number) => (x >= 0 ? '+' : '') + x.toFixed(digits);
   return `${f(mean(diffs))} [${f(means[50])}, ${f(means[1949])}]`;
 }
+
+// --- the questions' writer ---------------------------------------------------------------------------------------
+
+/** The history in three parts by size, for the questions' writer to spread them (the replay bench's `parts`). */
+export function parts(messages: Message[]): string {
+  const total = messages.reduce((n, m) => n + tokens(m), 0);
+  const out: Message[][] = [[], [], []];
+  let part = 0, acc = 0;
+  for (const m of messages) {
+    if (acc > (total * (part + 1)) / 3 && part < 2) part++;
+    out[part].push(m);
+    acc += tokens(m);
+  }
+  return out.map((ms, n) => `<part_${n + 1}>\n${rendered(ms)}\n</part_${n + 1}>`).join('\n\n');
+}
+
+export const QUESTIONS = {
+  type: 'object', additionalProperties: false, required: ['questions'],
+  properties: { questions: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['question', 'answer', 'part', 'kind'],
+    properties: { question: { type: 'string' }, answer: { type: 'string' }, part: { type: 'integer', enum: [1, 2, 3] }, kind: { type: 'string' } },
+  } } },
+};
