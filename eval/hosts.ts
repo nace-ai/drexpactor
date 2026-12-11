@@ -63,6 +63,10 @@ const find = (dir: string, name: (f: string) => boolean): string | undefined => 
   }
 };
 
+if (host !== 'claude' && host !== 'codex') {
+  console.error('usage: node eval/hosts.ts claude|codex [--plain]');
+  process.exit(2);
+}
 const scratch = mkdtempSync(join(tmpdir(), `drex-compact-${host}-`));
 const work = join(scratch, 'work');
 mkdirSync(work);
@@ -98,7 +102,7 @@ if (host === 'claude') {
   gone();
   cost(await step('ask', 'claude', ['-p', ASK, '--resume', session, '--allowedTools', 'Write', 'Bash(drex-compact:*)', ...base]));
   transcript = find(join(homedir(), '.claude', 'projects'), (f) => f === `${session}.jsonl`);
-} else if (host === 'codex') {
+} else {
   const hook = (more = '') => `[{${more}hooks=[{type="command",command=${JSON.stringify(`${JSON.stringify(join(ROOT, 'bin', 'drex-compact'))} hook`)},timeout=60}]}]`;
   const base = [
     '--skip-git-repo-check', '--json', '-c', 'sandbox_mode="workspace-write"',
@@ -117,9 +121,6 @@ if (host === 'claude') {
   gone();
   await step('ask', 'codex', ['exec', 'resume', session, ...base, ASK]);
   transcript = find(join(homedir(), '.codex', 'sessions'), (f) => f.endsWith(`${session}.jsonl`));
-} else {
-  console.error('usage: node eval/hosts.ts claude|codex [--plain]');
-  process.exit(2);
 }
 
 const lines = transcript ? records(transcript) : [];
