@@ -24,8 +24,8 @@ model call, and whatever it left out is gone. drex-compact makes two decisions i
 
 It runs in **pi**, **Claude Code** and **Codex**.
 
-[Quick start](#quick-start) · [What it scores](#what-it-scores) · [How it works](#how-it-works) ·
-[Settings](#settings) · [Limits](#limits) · [Support](#support)
+[Quick start](#quick-start) · [What it scores](#what-it-scores) · [Your own sessions](#test-it-on-your-own-sessions) ·
+[How it works](#how-it-works) · [Settings](#settings) · [Limits](#limits) · [Support](#support)
 
 ## Quick start
 
@@ -69,8 +69,19 @@ There is nothing else to set up. Work as usual; the next compaction is Drex's.
 Measured on real coding sessions that were held out while the method was tuned: 80 in all (Intern, Claude Code and
 pi), of which the 50 from Intern, Nace's agent, have the agent's own LLM summary to compare with. Each session is
 cut where the user is about to write, compacted, and the agent is asked 10 questions about the session that the
-full context answers right. The sessions are private. The method, every table and what was not checked are in
-[REPORT.md](REPORT.md).
+full context answers right. The sessions are private, so [what they are](#the-sessions-behind-the-numbers) is
+described below, and the eval is here to [run on yours](#test-it-on-your-own-sessions). Every table and what was
+not checked are in [REPORT.md](REPORT.md).
+
+**The cut against keeping the newest turns**, on all 80 sessions:
+
+| | questions still answered at 35% of the window | at 15% |
+| --- | --- | --- |
+| Keep the newest turns | 77% | 59% |
+| **Drex's cut** | **90%** | **77%** |
+| The whole session | 100% | 100% |
+
+On the 30 Claude Code and pi sessions among them, the cut answers 93% and 83%, the newest turns 78% and 63%.
 
 **The cut against a summary**, on those 50 sessions, compacted to 35% of the window:
 
@@ -107,6 +118,44 @@ answers:
   tokens.
 - **Codex.** The same task, with Codex compacting itself twice while it read. With drex-compact: 7 of 7, after one
   `recall` and one search of the archive. Without: 2 of 7, and "unknown" for the rest.
+
+### The sessions behind the numbers
+
+The sessions are our own working sessions on our own repositories, so they stay private. This is what they are
+and how they became test cases.
+
+- **100 cases from 81 sessions.** 70 cases from 51 sessions of Intern, Nace's coding agent, and 15 each from
+  Claude Code and pi sessions on one developer's machine. Codex sessions were not among them.
+- **Real work, not tasks written for a benchmark.** Each is a session a person ran to get something done. The
+  history before the cut runs from 40K to 179K tokens (median 86K), with a median of 136 messages and 70 tool
+  results. Tool outputs are three quarters of the characters.
+- **One rule decides where a session is cut.** Before a message the user typed, with 40K to 180K tokens of history
+  before it and the agent at work after it, and only in the part of the session that had never been compacted.
+  Sessions are taken a project at a time in hash order, so none is picked by hand.
+- **1,000 questions, ten a case, written by a model** (`gpt-6.1-sol`) that sees the history, the user's next
+  message and what the session actually went on to do. It asks for what the later work relied on: the user's
+  constraints, decisions and their reasons, approaches ruled out, exact names and values, errors and their causes.
+  The questions fall evenly on the oldest, middle and newest third of the history. A question the whole session
+  cannot answer is not scored (10 of the 800 held-out ones).
+- **20 cases to tune on, 80 held out.** Wording and thresholds were set on 20 Intern cases, split off by whole
+  session. The other 80 (50 Intern, 30 Claude Code and pi) were kept for the final tables.
+- **The same model answers and grades.** It answers from the compacted context and is told to say so when the
+  context does not tell it. A grader sees every method's answers for a case at once, unlabelled and shuffled.
+
+What this leaves open: the questions are model-written and lean on exact names, the sessions come from one
+team's work, and the summary it is compared with is one agent's. That is why the eval ships with the repo.
+
+### Test it on your own sessions
+
+Everything that made these numbers is in [`eval/`](eval/), and it runs on the sessions Claude Code, pi and Codex
+have left on your machine. [eval/README.md](eval/README.md) is written for a coding agent to follow. Clone the
+repo, start your agent in it and say:
+
+> Read eval/README.md and run the eval on my sessions.
+
+It lists the sessions it would use and what the run costs (about $1 a session on OpenAI, a few cents on Drex)
+before anything leaves your machine. If your numbers differ from ours, we want to hear it in the
+[Nace Discord](https://discord.com/invite/nace-ai).
 
 ## How it works
 
@@ -189,7 +238,7 @@ written to `DREX_COMPACT_HOME` on your machine and nowhere else; delete the fold
 
 ```sh
 npm test                      # the three adapters against a stub Drex; no key, no network
-node eval/run.ts report ...   # the replay eval; see "Running it" in REPORT.md
+node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
 node eval/hosts.ts claude     # the hooks and recall in a running Claude Code; `codex` for Codex
 ```

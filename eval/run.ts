@@ -1,6 +1,7 @@
-/** The eval's command line: `node eval/run.ts <step> [--arm a,b] [--split dev|test|new|heldout|all] [--case id,id]`. */
+/** The eval's command line: `node eval/run.ts <step> [--arm a,b] [--split dev|test|new|heldout|all] [--case id,id]`.
+ * eval/README.md walks through a run on your own sessions. */
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pyLen, rendered, tokens, type Message } from '../src/messages.ts';
 import * as sessionModule from '../src/session.ts';
@@ -24,7 +25,13 @@ const flag = (name: string, fallback = ''): string => {
 const has = (name: string): boolean => argv.includes(`--${name}`);
 const list = (name: string): string[] => flag(name).split(',').filter(Boolean);
 const arms = list('arm');
-const cases = (): Case[] => selectCases(flag('split', 'dev'), list('case'));
+// The tuning split is made of Intern cases: without them, every case there is.
+const SPLIT = flag('split', REPLAY ? 'dev' : 'all');
+const cases = (): Case[] => {
+  const found = selectCases(SPLIT, list('case'));
+  if (!found.length) throw new Error(`no cases in ${SPLIT}: build some from your own sessions with node eval/newcases.ts`);
+  return found;
+};
 const parallel = Number(flag('parallel', '6'));
 
 const ctxPath = (arm: string, id: string) => join(BENCH, 'ctx', arm, `${id}.json`);
@@ -297,7 +304,7 @@ async function judge(): Promise<void> {
 
 function judged(): void {
   const rows = cases().filter((c) => existsSync(judgePath(c.id))).map((c) => readJson(judgePath(c.id)).arms as Record<string, { score: number; lapses: string[] }>);
-  console.log(`${flag('split', 'dev')}: ${rows.length} cases judged`);
+  console.log(`${SPLIT}: ${rows.length} cases judged`);
   console.log('| arm | cases | next step (0-3) | vs full [95% CI] | lapse (≤1) |');
   console.log('|---|---|---|---|---|');
   for (const arm of arms) {
@@ -316,8 +323,8 @@ function judged(): void {
 function patterns(): void {
   const picked = cases().filter((c) => existsSync(gradePath('full', c.id)));
   const pct = (xs: boolean[]) => (xs.length ? `${((xs.filter(Boolean).length / xs.length) * 100).toFixed(0)}%` : '–');
-  console.log('| arm | part 1 (oldest) | part 2 | part 3 (newest) | Intern | Claude Code | pi | missed | of them: a term cut / every term still there |');
-  console.log('|---|---|---|---|---|---|---|---|---|');
+  console.log('| arm | part 1 (oldest) | part 2 | part 3 (newest) | Intern | Claude Code | pi | Codex | missed | of them: a term cut / every term still there |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|');
   for (const arm of arms) {
     const rows: { part: number; source: string; right: boolean; cut: boolean }[] = [];
     for (const c of picked) {
@@ -337,7 +344,7 @@ function patterns(): void {
     const missed = rows.filter((r) => !r.right);
     console.log(
       `| ${arm} | ${of((r) => r.part === 1)} | ${of((r) => r.part === 2)} | ${of((r) => r.part === 3)} | ${of((r) => r.source === 'intern')} ` +
-        `| ${of((r) => r.source === 'claude')} | ${of((r) => r.source === 'pi')} | ${missed.length} of ${rows.length} | ${missed.filter((r) => r.cut).length} / ${missed.filter((r) => !r.cut).length} |`,
+        `| ${of((r) => r.source === 'claude')} | ${of((r) => r.source === 'pi')} | ${of((r) => r.source === 'codex')} | ${missed.length} of ${rows.length} | ${missed.filter((r) => r.cut).length} / ${missed.filter((r) => !r.cut).length} |`,
     );
   }
 }
@@ -380,7 +387,7 @@ function report(): void {
   // Per case, the questions the whole history answers right: one it misses is the question's fault, not an arm's.
   const valid = new Map(picked.map((c) => [c.id, readJson(gradePath('full', c.id)).grades.flatMap((g: string, n: number) => (g === 'correct' ? [n] : []))]));
   const asked = picked.reduce((n, c) => n + c.questions.length, 0);
-  console.log(`${flag('split', 'dev')}: ${picked.length} cases; ${[...valid.values()].reduce((n, v) => n + v.length, 0)} of ${asked} questions scored`);
+  console.log(`${SPLIT}: ${picked.length} cases; ${[...valid.values()].reduce((n, v) => n + v.length, 0)} of ${asked} questions scored`);
   console.log(`| arm | cases | questions right | vs ${vs} [95% CI] | partial | abstained | wrong | retention | context tokens (median) | compact $ / case | compact s (median) |`);
   console.log('|---|---|---|---|---|---|---|---|---|---|---|');
   const right = (arm: string, c: Case): number | undefined => {
@@ -408,7 +415,9 @@ function report(): void {
         (lookup && arm !== 'full' ? ` ${mean(ans.map((a) => a.lookups)).toFixed(1)} lookups in ${mean(ans.map((a) => a.rounds)).toFixed(1)} rounds, ${(mean(ans.map((a) => a.tokens_all_rounds)) / 1000).toFixed(1)}K tokens over all rounds, $${mean(ans.map((a) => a.usd + (a.drex_usd ?? 0))).toFixed(3)} an answer |` : ''),
     );
   }
-  console.log(`\nspent $${spent().toFixed(2)} so far`);
+  const drex = join(BENCH, 'drex-spend.jsonl');
+  const onDrex = existsSync(drex) ? readFileSync(drex, 'utf8').split('\n').reduce((n, l) => n + (l ? JSON.parse(l).usd : 0), 0) : 0;
+  console.log(`\nspent $${spent().toFixed(2)} so far on the model, $${onDrex.toFixed(2)} on Drex`);
 }
 
 /** The renderer and `truncate` against the replay run: the contexts must be the same length, character for character. */

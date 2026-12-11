@@ -1,11 +1,13 @@
-/** Cases from sessions of other agents on this machine (Claude Code, pi), cut by the replay bench's rule and given
- * questions by its writer, so the held-out set is not Intern alone. `node eval/newcases.ts [--want 15] [--dry]`.
- * The cases stay under .bench, out of git. */
+/** Cases from the sessions of the coding agents on this machine (Claude Code, pi, Codex), cut by the replay bench's
+ * rule and given questions by its writer. `node eval/newcases.ts [--want 15] [--only text] [--dry]`: `--want` is
+ * per agent, `--only` keeps the sessions whose project or file path holds the text, and `--dry` lists the sessions
+ * it would take without sending anything. The cases stay under .bench, out of git. */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { rendered, tokens, type Message, type ToolCall } from '../src/messages.ts';
+import { fromCodex } from '../src/hosts/codex.ts';
 import { BENCH, Model, PROMPTS, QUESTIONS, fill, parts, pool, spent, writeJson } from './lib.ts';
 
 // The replay bench's constants (replay.py).
@@ -96,6 +98,14 @@ function fromPi(file: string): Message[] {
   return out;
 }
 
+/** A Codex rollout up to its first compaction, and the folder it ran in. */
+function codex(file: string): { messages: Message[]; project: string } {
+  const records = lines(file);
+  const first = records.findIndex((r) => r.type === 'compacted');
+  const project = records.find((r) => r.type === 'session_meta')?.payload?.cwd ?? '';
+  return { messages: fromCodex(first < 0 ? records : records.slice(0, first)).messages, project };
+}
+
 /** The replay bench's `cuts`: before a message of the user's own, with enough history before and work after. */
 function cuts(messages: Message[]): { at: number; size: number }[] {
   const found: { at: number; size: number }[] = [];
@@ -115,8 +125,11 @@ const shortened = (messages: Message[], shown: number): Message[] =>
 
 const sha = (s: string): string => createHash('sha1').update(s).digest('hex');
 
+type Source = 'claude' | 'pi' | 'codex';
+const ROOT: Record<Source, string> = { claude: '.claude/projects', pi: '.pi/agent/sessions', codex: '.codex/sessions' };
+
 interface Found {
-  source: 'claude' | 'pi';
+  source: Source;
   file: string;
   project: string;
   messages: Message[];
@@ -124,25 +137,28 @@ interface Found {
   size: number;
 }
 
-function sessions(source: 'claude' | 'pi'): Found[] {
-  const root = join(homedir(), source === 'claude' ? '.claude/projects' : '.pi/agent/sessions');
+function sessions(source: Source): Found[] {
+  const root = join(homedir(), ROOT[source]);
+  if (!existsSync(root)) return [];
+  // Claude Code and pi keep a folder a project; Codex files its sessions by day and names the project inside.
+  const files =
+    source === 'codex'
+      ? (readdirSync(root, { recursive: true }) as string[]).map((f) => ({ file: join(root, f), project: '' }))
+      : readdirSync(root).flatMap((project) => (statSync(join(root, project)).isDirectory() ? readdirSync(join(root, project)).map((name) => ({ file: join(root, project, name), project })) : []));
   const out: Found[] = [];
-  for (const project of readdirSync(root)) {
-    const dir = join(root, project);
-    if (!statSync(dir).isDirectory()) continue;
-    for (const name of readdirSync(dir)) {
-      const file = join(dir, name);
-      // This session is the one running the eval: its history holds the cases' answers.
-      if (!name.endsWith('.jsonl') || statSync(file).size < MIN_BYTES || file === process.env.PI_SESSION_FILE) continue;
-      let messages: Message[];
-      try {
-        messages = (source === 'claude' ? fromClaude : fromPi)(file);
-      } catch {
-        continue;
-      }
-      const cut = cuts(messages).sort((a, b) => Math.abs(a.size - AIM) - Math.abs(b.size - AIM))[0];
-      if (cut) out.push({ source, file, project, messages, ...cut });
+  for (const { file, project } of files) {
+    if (!file.endsWith('.jsonl')) continue;
+    const { size, mtimeMs } = statSync(file);
+    // A session written in the last hour may be the one running the eval: its history holds the cases' answers.
+    if (size < MIN_BYTES || file === process.env.PI_SESSION_FILE || Date.now() - mtimeMs < 3_600_000) continue;
+    let read: { messages: Message[]; project: string };
+    try {
+      read = source === 'codex' ? codex(file) : { messages: (source === 'claude' ? fromClaude : fromPi)(file), project };
+    } catch {
+      continue;
     }
+    const cut = cuts(read.messages).sort((a, b) => Math.abs(a.size - AIM) - Math.abs(b.size - AIM))[0];
+    if (cut) out.push({ source, file, ...read, ...cut });
   }
   return out;
 }
@@ -164,8 +180,9 @@ const arg = (name: string, fallback: string): string => {
   return i < 0 ? fallback : process.argv[i + 1];
 };
 const want = Number(arg('want', '15'));
-const picked = (['claude', 'pi'] as const).flatMap((source) => {
-  const found = sessions(source);
+const only = arg('only', '');
+const picked = (Object.keys(ROOT) as Source[]).flatMap((source) => {
+  const found = sessions(source).filter((f) => f.project.includes(only) || f.file.includes(only));
   const took = chosen(found, want);
   console.log(`${source}: ${found.length} sessions with a cut, in ${new Set(found.map((f) => f.project)).size} projects; taking ${took.length}`);
   return took;
@@ -180,7 +197,9 @@ if (process.argv.includes('--dry')) {
     4,
     async (p) => {
       const stem = basename(p.file, '.jsonl');
-      const id = `${p.source === 'claude' ? 'cc' : 'pi'}-${(p.source === 'pi' ? stem.split('_').at(-1)! : stem).slice(0, 8)}-${p.at}`;
+      // The session's own id is the end of a pi file name and of a Codex one, and the whole of a Claude Code one.
+      const session = p.source === 'pi' ? stem.split('_').at(-1)! : p.source === 'codex' ? stem.slice(-36) : stem;
+      const id = `${{ claude: 'cc', pi: 'pi', codex: 'cx' }[p.source]}-${session.slice(0, 8)}-${p.at}`;
       const dir = join(BENCH, 'cases', id);
       if (existsSync(join(dir, 'case.json'))) return;
       const prefix = p.messages.slice(0, p.at);

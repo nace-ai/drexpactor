@@ -426,5 +426,8 @@ node eval/run.ts answer --lookup      --arm "truncate@15" --split test    # grep
 node eval/run.ts answer --tool recall --arm "truncate@15" --split test    # recall on Drex; --tool words for word search
 ```
 
-Splits are `dev` (20 tuning), `test` (50 Intern held-out), `new` (30), `heldout` (80). Keys come from
-`/Users/work/nace/intern/.env`. Contexts, answers and grades are kept under `.bench/` and are reused.
+Splits are `dev` (20 tuning), `test` (50 Intern held-out), `new` (30), `heldout` (80). The Intern cases are read
+from the folder `REPLAY_DIR` names; without it the eval runs on the cases built from local sessions, and
+[eval/README.md](eval/README.md) walks through that run. Keys come from the environment (`DREX_API_KEY`,
+`OPENAI_API_KEY`), and `SPEND_CAP_USD` stops the eval (20 by default; it was 300 for these runs). Contexts, answers
+and grades are kept under `.bench/` and are reused.
