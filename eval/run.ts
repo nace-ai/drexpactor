@@ -412,7 +412,7 @@ function report(): void {
       `| ${arm} | ${rows.length} | ${share('correct')} | ${arm === vs ? '–' : interval(diffs)} | ${share('partial')} | ${share('abstained')} ` +
         `| ${share('wrong')} | ${(mean(kept) * 100).toFixed(0)}% | ${(median(ans.map((a) => a.probe_tokens ?? a.context_tokens)) / 1000).toFixed(1)}K ` +
         `| ${mean(ctx.map((r) => (r.o.stats.drexUsd ?? 0) + (r.o.stats.llmUsd ?? 0))).toFixed(4)} | ${median(ctx.map((r) => r.o.stats.seconds)).toFixed(1)} |` +
-        (lookup && arm !== 'full' ? ` ${mean(ans.map((a) => a.lookups)).toFixed(1)} lookups in ${mean(ans.map((a) => a.rounds)).toFixed(1)} rounds, ${(mean(ans.map((a) => a.tokens_all_rounds)) / 1000).toFixed(1)}K tokens over all rounds, $${mean(ans.map((a) => a.usd + (a.drex_usd ?? 0))).toFixed(3)} an answer |` : ''),
+        (lookup && arm !== 'full' ? ` ${mean(ans.map((a) => a.lookups)).toFixed(1)} lookups in ${mean(ans.map((a) => a.rounds)).toFixed(1)} rounds, ${(mean(ans.map((a) => a.tokens_all_rounds)) / 1000).toFixed(1)}K tokens over all rounds, $${mean(ans.map((a) => a.usd + (a.drex_usd ?? 0))).toFixed(3)} a case |` : ''),
     );
   }
   const drex = join(BENCH, 'drex-spend.jsonl');

@@ -46,8 +46,11 @@ and tell them:
   are not sent. Nothing is sent anywhere else, and no session text goes into this repo's git history.
 - **What it costs.** On our sessions (40K to 180K tokens each) the run below came to about $1 a session on OpenAI:
   $0.45 to write the ten questions, $0.06 for each context answered, and a cent or two to grade. Drex adds two to
-  three cents a session. The eval stops when OpenAI spend reaches `SPEND_CAP_USD`, 20 by default; set it to what
-  the user agrees to.
+  three cents a session. A run on three sessions, one from each agent, took four minutes and cost $3.33 on OpenAI
+  and $0.07 on Drex. The eval stops when OpenAI spend reaches `SPEND_CAP_USD`, 20 by default; set it to what the
+  user agrees to.
+- **Where to check this.** The only hosts called are `api.openai.com` (in `eval/lib.ts`, which also holds the
+  spend cap) and `console.nace.ai` (in `src/drex.ts`).
 - **How to leave sessions out.** `--only <text>` keeps the sessions whose project or file path contains the text.
   `--want <n>` is how many to take from each agent.
 
@@ -133,8 +136,11 @@ missed ones whether the answer's exact terms were cut or were still in the conte
 | context tokens | The answering model's own count of the context it was given. |
 | compact $ / case, compact s | What the compaction cost and how long it took. |
 
-With `--tool` or `--lookup`, each row also says how many calls the model made, in how many rounds, and how many
-tokens it read over all rounds.
+With `--tool` or `--lookup`, each row also says how many calls the model made, in how many rounds, how many
+tokens it read over all rounds, and what that cost a case.
+
+`--vs <arm>` names the arm the differences are taken against, `truncate@35` if not given. For the two 15% arms
+against each other, run the step 3 report again with `--vs truncate@15`.
 
 A handful of sessions gives wide intervals. Ours, for comparison, on 80 held-out sessions: truncation 77% and
 Drex's cut 90% at 35%; 59% and 77% at 15%. With recall at 15%, on 50 of them: 97% from the newest turns and 98%
