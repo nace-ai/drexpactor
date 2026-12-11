@@ -1,0 +1,603 @@
+<!doctype html>
+<!--
+  The README hero: a coding session filling its context, and Drex compacting it. record_hero.py renders it to
+  docs/assets/drexpactor-hero-{dark,light}.gif. Open it in a browser to watch it loop (?theme=light for the light one,
+  &t=<seconds> for one still frame).
+
+  The session fills to 180K tokens of a 200K window, where Drexpactor compacts in pi by default (DREXPACTOR_AT). Drex
+  reads it in one request and marks each piece needed, gist or dead. Drex hops over what is needed, which stays word
+  for word, bites gist down to its head and eats dead tool calls whole. Each cut leaves a note with its archive lines,
+  and the whole session is archived. The session closes up under the 35% budget (DREXPACTOR_KEEP). Then a recall
+  question brings one cut passage back.
+
+  The session, its sizes, scores and line numbers are scripted. The time and cost in the meter and the scores in the
+  footer are the README's results (80 held-out sessions). Change them together.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #12120f; --grid: rgba(255, 255, 255, 0.035); --text: #eeede6; --muted: #a09f97; --faint: #4a4944;
+    --accent: #2fe0b0; --accent-bg: rgba(47, 224, 176, 0.08); --card: #191915; --line: #2d2d28; --edge: #34342e;
+    --chip: #1c1c18; --crumb: #77766e; --gist: #e8b44a; --gist-bg: rgba(232, 180, 74, 0.07); --dead: #e0705f;
+    --logo: url(../nace-logo-white.svg);
+  }
+  .light {
+    --bg: #faf9f5; --grid: rgba(0, 0, 0, 0.045); --text: #151512; --muted: #5a5952; --faint: #c9c7be;
+    --accent: #0c9c78; --accent-bg: rgba(12, 156, 120, 0.07); --card: #ffffff; --line: #e0ded5; --edge: #d3d1c7;
+    --chip: #f3f2ec; --crumb: #a3a198; --gist: #b7791f; --gist-bg: rgba(183, 121, 31, 0.07); --dead: #c0473a;
+    --logo: url(../nace-logo-black.svg);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 780px; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text); position: relative;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 60px 60px; background-position: -1px -1px;
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+  }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .abs { position: absolute; }
+
+  .brand { left: 56px; top: 40px; display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: 0.18em; color: var(--muted); }
+  .cube { width: 32px; height: 34px; background: var(--logo) center / contain no-repeat; }
+  h1 { left: 52px; top: 84px; font-family: ui-serif, "New York", Georgia, serif; font-weight: 400; font-size: 84px; line-height: 1; letter-spacing: -0.02em; }
+  .tag { left: 56px; top: 186px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { left: 700px; top: 88px; width: 444px; font-size: 18px; line-height: 1.5; color: var(--muted); }
+  .chips { left: 700px; top: 186px; display: flex; gap: 8px; }
+  .chip { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); background: var(--chip); border-radius: 4px; }
+
+  .meter { left: 56px; top: 234px; width: 1088px; height: 60px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; }
+  .meter .label { position: absolute; left: 18px; top: 16px; font-size: 11px; letter-spacing: 0.14em; color: var(--muted); }
+  .meter .track { position: absolute; left: 112px; top: 15px; width: 720px; height: 12px; border-radius: 3px; background: var(--chip); border: 1px solid var(--line); overflow: hidden; }
+  .seg { position: absolute; top: 0; height: 100%; }
+  .tick { position: absolute; top: 11px; width: 1px; height: 20px; background: var(--muted); }
+  .tick.hot { background: var(--dead); }
+  .ticklabel { position: absolute; top: 36px; font-size: 10.5px; color: var(--muted); white-space: nowrap; transform: translateX(-50%); }
+  .meter .num { position: absolute; left: 852px; top: 10px; font-size: 17px; font-weight: 600; }
+  .meter .num.hot { color: var(--dead); }
+  .meter .status { position: absolute; right: 18px; top: 36px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .meter .status b { color: var(--text); font-weight: 600; }
+
+  .tile { position: absolute; height: 48px; border: 1px solid var(--edge); background: var(--card); border-radius: 6px; overflow: visible;
+          -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .tile .k { position: absolute; left: 10px; top: 6px; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  .tile .n { position: absolute; left: 10px; top: 21px; font-size: 12.5px; white-space: nowrap; }
+  .tile .sz { position: absolute; right: 9px; top: 6px; font-size: 10px; color: var(--muted); }
+  .tile .bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; background: var(--line); border-radius: 1px; }
+  .tile .fill { height: 100%; width: 0; background: var(--muted); border-radius: 1px; }
+  .tile.msg { border-left: 3px solid var(--muted); }
+  .tile.checking { border-style: dashed; border-color: var(--accent); }
+  .tile.needed { border-color: var(--accent); background: var(--accent-bg); }
+  .tile.needed .fill { background: var(--accent); }
+  .tile.gist { border-color: var(--gist); background: var(--gist-bg); }
+  .tile.gist .fill { background: var(--gist); }
+  .tile.dead { border-style: dashed; color: var(--muted); }
+  .tile.dead .fill { background: var(--dead); }
+  .tile.recalled { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .pill { position: absolute; top: -8px; right: 8px; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--bg); border: 1px solid currentColor; white-space: nowrap; }
+  .pill.needed { color: var(--accent); } .pill.gist { color: var(--gist); } .pill.dead { color: var(--dead); }
+  .ghost { position: absolute; height: 48px; border: 1px dashed var(--faint); border-radius: 6px; }
+  .note { position: absolute; font-size: 10px; line-height: 1.2; color: var(--muted); padding: 4px 7px; border: 1px dashed var(--faint);
+          border-radius: 5px; white-space: pre; background: var(--bg); overflow: hidden; }
+  .note .short { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 11px; }
+  .sweep { position: absolute; width: 3px; height: 56px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 14px 3px var(--accent); }
+  .crumb { position: absolute; width: 4px; height: 4px; background: var(--crumb); }
+
+  .dino { position: absolute; z-index: 5; }
+  .dino rect { fill: var(--accent); }
+  .dino rect.eye { fill: var(--bg); }
+
+  .archive { left: 56px; top: 596px; width: 1088px; height: 122px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  .archive .head { position: absolute; left: 16px; top: 11px; font-size: 13px; font-weight: 600; }
+  .archive .head span { font-weight: 400; color: var(--muted); }
+  .archive .where { position: absolute; right: 16px; top: 12px; font-size: 12px; color: var(--muted); }
+  .archive .cmd { position: absolute; left: 16px; top: 88px; font-size: 13px; white-space: pre; }
+  .archive .cmd .p { color: var(--accent); }
+  .archive .got { position: absolute; right: 16px; top: 89px; font-size: 12px; color: var(--muted); }
+  .archive .got b { color: var(--accent); font-weight: 600; }
+  .caret { display: inline-block; width: 2px; height: 15px; background: var(--accent); vertical-align: -3px; margin-left: 1px; }
+  .line { position: absolute; height: 26px; padding: 0 9px; font-size: 11.5px; line-height: 24px; border: 1px solid var(--edge); border-radius: 5px;
+          background: var(--chip); color: var(--muted); white-space: nowrap; z-index: 4; }
+  .line.hit { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+
+  .foot { top: 742px; font-size: 12px; color: var(--muted); }
+  .foot b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="abs brand mono"><div class="cube"></div>NACE.AI</div>
+  <h1 class="abs" id="title">Drexpactor</h1>
+  <div class="abs tag">Compaction with teeth. It cuts; it doesn't summarise.</div>
+  <div class="abs sub">Drex reads the whole session, eats the tool output your agent won't need again and keeps the rest word for word. Ask, and it gives back what it ate.</div>
+  <div class="abs chips mono"><span class="chip">pi</span><span class="chip">Claude Code</span><span class="chip">Codex</span><span class="chip">recall</span></div>
+
+  <div class="abs meter">
+    <div class="label mono">CONTEXT</div>
+    <div class="track" id="track"></div>
+    <div class="tick" style="left:364px"></div><div class="ticklabel mono" style="left:364px">35% kept</div>
+    <div class="tick hot" style="left:760px"></div><div class="ticklabel mono" style="left:760px">compacts at 180K</div>
+    <div class="num mono" id="num"></div>
+    <div class="status" id="status"></div>
+  </div>
+  <div id="ghosts"></div>
+  <div id="notes"></div>
+  <div id="tiles"></div>
+  <div class="sweep" id="sweep"></div>
+  <div id="crumbs"></div>
+  <div class="abs archive" id="archive">
+    <div class="head">Archive <span>· the whole session, on disk</span></div>
+    <div class="where mono">~/.drexpactor</div>
+    <div class="cmd mono" id="cmd"></div>
+    <div class="got mono" id="got">1 passage back · <b>$0.004</b></div>
+  </div>
+  <div id="lines"></div>
+  <div class="dino" id="dino"></div>
+
+  <div class="abs foot mono" style="left:56px">Scripted session · the time, cost and scores are measured</div>
+  <div class="abs foot mono" style="right:56px">80 held-out sessions at 35%: <b>90%</b> right, newest turns <b>77%</b> · <b>$0.004</b>, <b>3.3 s</b></div>
+<script>
+// The session, in order: id, kind (user, assistant or the tool), text, K tokens, Drex's verdict and score, row, and
+// for gist the K tokens of its head that stay. Sizes add up to 180K; what is kept, to 67K.
+const PIECES = [
+  ["u1", "user", "fix the flaky retry test", 0.2, "needed", 0.99, 0],
+  ["t1", "read", "src/retry.ts", 12.4, "needed", 0.93, 0],
+  ["t2", "bash", "grep -rn RETRY src", 12.6, "dead", 0.06, 0],
+  ["t3", "bash", "ls -R test", 2.6, "dead", 0.02, 0],
+  ["a1", "assistant", "backoff doubles", 1.2, "needed", 0.88, 0],
+  ["t4", "bash", "npm test ✗", 28.4, "gist", 0.41, 1, 12.4],
+  ["t5", "read", "retry.test.ts", 12.3, "needed", 0.95, 1],
+  ["t6", "bash", "cat package-lock.json", 22.1, "dead", 0.01, 1],
+  ["t7", "bash", "git log -p", 21.7, "gist", 0.33, 1, 8.9],
+  ["a2", "assistant", "fake clock skips jitter", 1.4, "needed", 0.9, 1],
+  ["t8", "read", "node_modules/p-retry", 9.5, "dead", 0.04, 2],
+  ["t9", "bash", "tsc --noEmit", 3.2, "dead", 0.07, 2],
+  ["t10", "edit", "src/retry.ts", 2.6, "needed", 0.97, 2],
+  ["t11", "bash", "npm test ✓", 6.1, "needed", 0.86, 2],
+  ["u2", "user", "now make CI green", 0.3, "needed", 0.99, 2],
+  ["t12", "read", "workflows/ci.yml", 3.2, "needed", 0.91, 3],
+  ["t13", "bash", "gh run view --log", 24.0, "gist", 0.47, 3, 6.0],
+  ["t14", "bash", "cat dist/index.js", 16.2, "dead", 0.03, 3],
+].map(([id, kind, text, size, verdict, score, row, stub]) => ({ id, kind, text, size, verdict, score, row, stub }));
+const QUESTION = 'drexpactor recall --session 7f3a "where is MAX_RETRY set?"';
+const RECALLED = { from: "t2", kind: "recall", text: "src/config.ts:14  MAX_RETRY = 5", size: 0.3 };
+const ROWS = [318, 384, 450, 516], H = 48, LEFT = 56, RIGHT = 1144, GAP = 8;
+const WINDOW = 200, PXK = 720 / WINDOW;  // the meter's track: 720 px for a 200K window
+const LINES_PER_K = 25;                  // archive lines a K tokens, for the notes
+
+// Drex, in pixels: '#' body, 'e' eye. A head (closed or open), a body, and legs (standing or one of two strides).
+const HEAD = {
+  shut: [
+    "..............#########.",
+    ".............##e########",
+    ".............###########",
+    ".............###########",
+    ".............######.....",
+    ".............#########..",
+    "#...........######......",
+    "#..........########.....",
+  ],
+  open: [
+    "..............#########.",
+    ".............##e########",
+    ".............###########",
+    ".............###########",
+    ".............####.#.#.#.",
+    ".............###........",
+    "#...........####.#.#.#..",
+    "#..........##########...",
+  ],
+};
+const BODY = [
+  "##........##########....",
+  "###......###########.#..",
+  "####...##############...",
+  ".##################.....",
+  "..################......",
+  "...##############.......",
+  "....############........",
+  ".....#########..........",
+];
+const LEGS = {
+  stand: ["......###..###..........", "......##....##..........", "......##....##..........", "......###...###........."],
+  a: ["......###..###..........", "......##....##..........", "......##....###.........", "......###..............."],
+  b: ["......###..###..........", "......##....##..........", "......###...##..........", "............###........."],
+};
+const U = 2.3;                          // px a pixel
+const DW = 24 * U, DH = 20 * U;          // Drex's size
+const MOUTH = 6 * U;                     // the mouth, below the top of the head
+const SPEED = 1500;                      // px/s, running
+const CHOMP = 0.1;                       // s, one bite
+const HOME = { x: 0, base: 0 };          // by the wordmark, set below
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+const K = (v) => (v >= 10 ? Math.round(v) : v.toFixed(1)) + "K";
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const el = (cls, html, parent) => { const e = document.createElement("div"); e.className = cls; e.innerHTML = html; parent.appendChild(e); return e; };
+
+if (new URLSearchParams(location.search).get("theme") === "light") document.body.classList.add("light");
+const byId = Object.fromEntries(PIECES.map((p) => [p.id, p]));
+
+// Drex's sprites, one <g> per head, body and legs.
+const dino = document.getElementById("dino");
+function pixels(rows, y0, cls) {
+  let out = "";
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "#") out += `<rect x="${x}" y="${y + y0}" width="1.02" height="1.02"/>`;
+    if (c === "e") out += `<rect class="eye" x="${x}" y="${y + y0}" width="1" height="1"/>`;
+  }));
+  return `<g class="${cls}">${out}</g>`;
+}
+dino.innerHTML = `<svg viewBox="0 0 24 20" width="${DW}" height="${DH}" shape-rendering="crispEdges">` +
+  pixels(HEAD.shut, 0, "h-shut") + pixels(HEAD.open, 0, "h-open") + pixels(BODY, 8, "body") +
+  pixels(LEGS.stand, 16, "l-stand") + pixels(LEGS.a, 16, "l-a") + pixels(LEGS.b, 16, "l-b") + `</svg>`;
+const parts = Object.fromEntries(["h-shut", "h-open", "l-stand", "l-a", "l-b"].map((c) => [c, dino.querySelector("." + c)]));
+const eyes = [...dino.querySelectorAll(".eye")];
+
+// ---- The tiles: natural width plus a share of the row's spare room by size, so big outputs look big. ----
+const tilesEl = document.getElementById("tiles"), track = document.getElementById("track");
+function tile(p) {
+  const msg = p.kind === "user" || p.kind === "assistant";
+  p.el = el("tile" + (msg ? " msg" : ""), `<div class="k mono">${p.kind}</div><div class="n${msg ? "" : " mono"}">${p.text}</div>` +
+    `<div class="sz mono">${K(p.size)}</div><div class="bar"><div class="fill"></div></div>`, tilesEl);
+  // The text is positioned absolutely, so the natural width is measured from its parts.
+  const w = (s) => p.el.querySelector(s).getBoundingClientRect().width;
+  p.nat = 22 + Math.max(w(".n"), w(".k") + 16 + w(".sz"));
+  p.fill = p.el.querySelector(".fill");
+}
+PIECES.forEach(tile);
+for (let r = 0; r < ROWS.length; r++) {
+  const row = PIECES.filter((p) => p.row === r);
+  const spare = RIGHT - LEFT - GAP * (row.length - 1) - row.reduce((s, p) => s + p.nat, 0);
+  const total = row.reduce((s, p) => s + p.size, 0);
+  let x = LEFT;
+  for (const p of row) {
+    p.w = p.nat + spare * p.size / total; p.left = x; p.top = ROWS[r]; x += p.w + GAP;
+    Object.assign(p.el.style, { width: p.w + "px", left: p.left + "px", top: p.top + "px" });
+    Object.assign(p, { right: p.left + p.w, h: H, bottom: p.top + H });
+  }
+}
+// Archive lines, in session order; a gist output keeps its head.
+let line = 1;
+for (const p of PIECES) {
+  const n = Math.max(2, Math.round(p.size * LINES_PER_K));
+  p.lines = [line, line + n - 1]; line += n;
+  if (p.verdict === "gist") p.keepLines = Math.round(n * p.stub / p.size);
+}
+// Verdict pills and ghosts.
+for (const p of PIECES) {
+  p.pill = el(`pill mono ${p.verdict}`, `${p.verdict} ${p.score.toFixed(2).slice(1)}`, p.el);
+  if (p.verdict !== "needed") {
+    p.ghost = el("ghost", "", document.getElementById("ghosts"));
+    Object.assign(p.ghost.style, { left: p.left + "px", top: p.top + "px", width: p.w + "px" });
+  }
+}
+// Notes: a run of dead calls collapses to a count; a gist output loses its tail. Both name their archive lines.
+const notesEl = document.getElementById("notes"), NOTES = [];
+for (let i = 0; i < PIECES.length; i++) {
+  const p = PIECES[i];
+  if (p.verdict === "dead") {
+    const run = [p];
+    while (PIECES[i + 1] && PIECES[i + 1].verdict === "dead" && PIECES[i + 1].row === p.row) run.push(PIECES[++i]);
+    const names = [...new Set(run.map((q) => q.kind))].join(", "), last = run[run.length - 1];
+    NOTES.push({ after: last, run, text: `[… ${run.length} tool call${run.length > 1 ? "s" : ""}\n omitted (${names});\n archive L${p.lines[0]}–${last.lines[1]} …]` });
+  } else if (p.verdict === "gist") {
+    const n = p.lines[1] - p.lines[0] + 1;
+    NOTES.push({ after: p, gist: p, text: `[… lines ${p.keepLines + 1}–${n}\n omitted; archive\n L${p.lines[0] + p.keepLines}–${p.lines[1]} …]` });
+  }
+}
+for (const n of NOTES) {
+  n.el = el("note mono", `<span class="full">${n.text}</span><span class="short">[…]</span>`, notesEl);
+  const r = n.el.getBoundingClientRect();
+  n.w = r.width; n.h = r.height;
+  n.full = n.el.querySelector(".full"); n.short = n.el.querySelector(".short");
+  const span = n.run ? [n.run[0].left, n.run[n.run.length - 1].right] : [n.gist.left, n.gist.right];
+  n.x0 = (span[0] + span[1] - n.w) / 2; n.y0 = n.after.top + (H - n.h) / 2;
+}
+// The recalled passage.
+const back = { ...RECALLED, verdict: "needed" };
+back.el = el("tile recalled", `<div class="k mono">↩ recall</div><div class="n mono">${back.text}</div><div class="sz mono">${K(back.size)}</div>`, tilesEl);
+back.w = 22 + back.el.querySelector(".n").getBoundingClientRect().width;
+back.el.style.width = back.w + "px";
+
+// The compacted session: what stays, in order, flowed into rows.
+const STUB = 0.55;  // the share of a gist tile left after the bites
+const SEAM = 30;    // a note's width once the session closes up
+const flow = [];
+for (const p of PIECES) {
+  if (p.verdict === "needed") flow.push({ item: p, w: p.w });
+  if (p.verdict === "gist") flow.push({ item: p, w: p.w * STUB });
+  // A note is a few dozen tokens: closed up, it is a seam.
+  for (const n of NOTES.filter((n) => n.after === p)) flow.push({ item: n, w: SEAM });
+}
+flow.push({ item: back, w: back.w });
+{
+  let x = LEFT, r = 0;
+  for (const f of flow) {
+    if (x + f.w > RIGHT) { x = LEFT; r++; }
+    if (r >= ROWS.length) throw new Error("the compacted session does not fit the rows");
+    f.item.px = x; f.item.py = ROWS[r] + (f.item.h ? (H - f.item.h) / 2 : 0); x += f.w + GAP;
+  }
+}
+// The archive's lines: one per cut piece, landing in order as it is eaten.
+const linesEl = document.getElementById("lines"), ARCHIVE_TOP = 596;
+const cut = PIECES.filter((p) => p.verdict !== "needed");
+{
+  let x = LEFT + 16;
+  for (const p of cut) {
+    const [a, b] = p.verdict === "gist" ? [p.lines[0] + p.keepLines, p.lines[1]] : p.lines;
+    p.line = el("line mono", `L${a}–${b}`, linesEl);
+    p.lineW = p.line.getBoundingClientRect().width;
+    p.lx = x; p.ly = ARCHIVE_TOP + 44; x += p.lineW + 8;
+  }
+}
+{
+  // The sizes the header comment promises: 180K before, 67K after.
+  const all = PIECES.reduce((s, p) => s + p.size, 0), kept = PIECES.reduce((s, p) => s + (p.verdict === "needed" ? p.size : p.verdict === "gist" ? p.stub : 0), 0);
+  if (Math.round(all) !== 180 || Math.round(kept) !== 67) throw new Error(`sizes add up to ${all} and ${kept}`);
+}
+const title = document.getElementById("title").getBoundingClientRect();
+HOME.x = title.right + 16 + DW; HOME.base = title.top + 66;
+
+// ---- The script: when pieces appear and are judged, and Drex's moves, as timed segments. ----
+const moves = [], crumbs = [];
+let T = 0, X = HOME.x, B = HOME.base, F = 1;  // the clock, Drex's snout x, feet y and facing (1 right, -1 left)
+const move = (dur, f) => { moves.push({ t0: T, t1: T + dur, f }); T += dur; };
+const at = (x, base, facing, extra = {}) => ({ x, base, facing, legs: "stand", open: 0, ...extra });
+
+function idle(dur, chomps = []) {
+  const x = X, b = B, f = F, t0 = T;
+  move(dur, (p, t) => {
+    const local = t - t0, c = chomps.find((s) => local >= s && local < s + CHOMP);
+    return at(x, b, f, { open: c !== undefined ? Math.sin(Math.PI * (local - c) / CHOMP) : 0 });
+  });
+}
+function run(x1) {
+  // Forward only, in the way Drex faces.
+  const x0 = X, b = B, f = F;
+  if (F * (x1 - x0) < 1) return;
+  move(Math.abs(x1 - x0) / SPEED, (p, t) => at(lerp(x0, x1, p), b, f, { legs: Math.floor(t * 16) % 2 ? "a" : "b" }));
+  X = x1;
+}
+function turn() {
+  // About face on the spot: the body stays where it is, the snout moves to the other end.
+  X += F > 0 ? -DW : DW; F = -F;
+  idle(0.12);
+}
+function hop(x1, b1, height, dur, facing = F) {
+  const x0 = X, b0 = B;
+  move(dur, (p) => at(lerp(x0, x1, p), lerp(b0, b1, p) - height * 4 * p * (1 - p), facing));
+  X = x1; B = b1; F = facing;
+}
+function devour(n, stages) {
+  // Bites from the side Drex comes from; each one takes a scalloped chunk and drops crumbs.
+  const f = F, b = B, t0 = T, from = f > 0 ? n.left : n.right, k = stages.length - 1;
+  n.eat = { t0, side: f, stages };
+  for (let i = 1; i <= k; i++) {
+    const ct = t0 + i * CHOMP, edge = from + f * n.w * stages[i];
+    for (let c = 0; c < 5; c++) crumbs.push({ t: ct, x: edge, y: n.top + n.h * (0.2 + 0.6 * rand()), vx: f * (40 + 120 * rand()), vy: -60 - 120 * rand() });
+  }
+  move(k * CHOMP, (p, t) => {
+    const local = (t - t0) / CHOMP, i = Math.min(k - 1, Math.floor(local)), ph = local - i;
+    const e = lerp(stages[i], stages[i + 1], ease(clamp(ph * 1.6 - 0.3)));
+    return at(from + f * n.w * e, b, f, { open: Math.sin(Math.PI * ph) });
+  });
+  X = from + f * n.w * stages[k]; n.eat.t1 = T;
+}
+function eaten(n, t) {
+  // How much of the tile is gone, as a share of its width, in steps as each bite lands.
+  if (!n.eat || t < n.eat.t0) return 0;
+  const s = n.eat.stages, k = s.length - 1, local = (t - n.eat.t0) / CHOMP;
+  if (local >= k) return s[k];
+  const i = Math.floor(local), ph = local - i;
+  return lerp(s[i], s[i + 1], ease(clamp(ph * 1.6 - 0.3)));
+}
+const DEAD = [0, 0.4, 0.75, 1.15], GIST = [0, (1 - STUB) / 2, 1 - STUB];
+function row(r) {
+  // Along a row in Drex's direction: devour the dead, bite gist down to its head, and leap over what stays.
+  const tiles = PIECES.filter((p) => p.row === r).sort((a, b) => F * (a.left - b.left));
+  const base = ROWS[r] + H + 10;
+  const near = (p) => (F > 0 ? p.left : p.right), far = (p) => (F > 0 ? p.right : p.left);
+  for (let i = 0; i < tiles.length; i++) {
+    const p = tiles[i];
+    if (p.verdict === "dead") { run(near(p)); devour(p, DEAD); continue; }
+    if (p.verdict === "gist") { run(near(p)); devour(p, GIST); }  // gist rows run leftwards: the head is on the left
+    else run(near(p) - F * 8);
+    // One leap over the rest of this tile and every needed tile after it.
+    let j = i;
+    while (tiles[j + 1] && tiles[j + 1].verdict === "needed") j++;
+    const next = tiles[j + 1];
+    let to = far(tiles[j]) + F * (DW * 0.55 + 8);
+    if (next) to = F > 0 ? Math.min(to, near(next) - 2) : Math.max(to, near(next) + 2);
+    const d = Math.abs(to - X);
+    hop(to, base, H + 18 + d * 0.04, Math.max(0.22, d / SPEED * 1.1));
+    i = j;
+  }
+}
+
+idle(4.3, [0.6, 0.85, 3.2]);
+const FULL = 2.75, SCAN = 2.95, SCAN_ROW = 0.42;
+PIECES.forEach((p, i) => { p.at = 0.3 + i * 0.16; });
+PIECES.forEach((p) => { p.decide = SCAN + SCAN_ROW * (p.row + (p.left + p.w / 2 - LEFT) / (RIGHT - LEFT)); });
+const SCAN_END = SCAN + SCAN_ROW * ROWS.length;
+const EAT = T;
+hop(0, ROWS[0] + H + 10, 60, 0.5, -1);
+turn();
+row(0);
+hop(RIGHT + 6, ROWS[1] + H + 10, 26, 0.32, -1);
+row(1);
+hop(LEFT - 6, ROWS[2] + H + 10, 26, 0.32, 1);
+row(2);
+hop(RIGHT + 6, ROWS[3] + H + 10, 26, 0.32, -1);
+row(3);
+// Down onto the archive's edge, to watch the session close up.
+const LEDGE = ARCHIVE_TOP;
+turn();
+hop(LEFT + 300, LEDGE, 30, 0.4, 1);
+const EAT_END = T;
+const CLOSE = EAT_END + 0.1, CLOSE_END = CLOSE + 0.9;
+idle(CLOSE_END + 0.2 - T, [0.5]);
+// Recall: the question types, the archive line that answers lights up, and Drex fetches it back.
+const ASK = T, ASKED = ASK + 0.95;
+idle(1.1);
+const hit = byId[RECALLED.from];
+turn();
+run(hit.lx + hit.lineW / 2 - 6);
+const PICK = T;
+idle(0.3, [0.02]);
+const CARRY = T;
+{
+  // Up to the end of the compacted session, facing the spot the passage goes.
+  const right = back.px > X, x1 = right ? back.px - 6 : back.px + back.w + 6;
+  hop(x1, back.py + H + 10, 70, 0.55, right ? 1 : -1);
+}
+const DROP = T;
+idle(0.35, [0.04]);
+if (F > 0) turn();
+run(-DW - 20);
+const OFF = T;
+T += 0.45;
+X = HOME.x; B = HOME.base - 60; F = 1;
+hop(HOME.x, HOME.base, 0, 0.3, 1);
+const SETTLED = T + 0.2;
+idle(3.4, [0.4, 0.62]);
+const END = SETTLED + 3.3;
+const POSTER = END - SETTLED;  // the GIF starts here: the compacted session, the frame shown when motion is reduced
+
+const crumbEls = crumbs.map(() => el("crumb", "", document.getElementById("crumbs")));
+function eatMask(n, e) {
+  // The side Drex ate from is gone up to e px, with a scalloped edge.
+  if (e <= 0) { n.el.style.maskImage = n.el.style.webkitMaskImage = ""; return; }
+  const r = 7, side = n.eat.side, edge = e - r;
+  const layers = [`linear-gradient(${side > 0 ? "to right" : "to left"}, transparent ${edge}px, #000 ${edge}px)`];
+  const cx = side > 0 ? edge : n.w - edge;
+  for (let y = r * 0.6; y < n.h + r; y += r * 1.7) layers.push(`radial-gradient(circle ${r}px at ${cx}px ${y}px, transparent 98%, #000 100%)`);
+  n.el.style.maskImage = n.el.style.webkitMaskImage = layers.join(",");
+}
+const segEls = [...PIECES, back].map((p) => { const s = el("seg", "", track); return s; });
+const sweep = document.getElementById("sweep");
+function drexAt(t) {
+  const m = moves.find((s) => t >= s.t0 && t < s.t1) || moves[moves.length - 1];
+  return m.f(m.t1 > m.t0 ? clamp((t - m.t0) / (m.t1 - m.t0)) : 1, t);
+}
+
+function render(t) {
+  // The loop's last half second fades everything out, so it starts again from an empty session.
+  const out = 1 - seg(t, END - 0.5, END);
+  const pk = ease(seg(t, CLOSE, CLOSE_END));
+  let total = 0, x = 0;
+  PIECES.forEach((p, i) => {
+    const a = ease(seg(t, p.at, p.at + 0.25)), decided = t >= p.decide, g = eaten(p, t);
+    const max = p.verdict === "dead" ? 1 : 1 - STUB;
+    const left = p.verdict === "dead" ? p.size * (1 - clamp(g)) : p.size - (p.size - (p.stub ?? p.size)) * (p.eat ? clamp(g / max) : 0);
+    const size = left * a;
+    total += size;
+    const s = segEls[i];
+    s.style.left = x + "px"; s.style.width = Math.max(0, size * PXK - (size > 0 ? 1 : 0)) + "px"; x += size * PXK;
+    s.style.background = decided ? `var(--${p.verdict === "needed" ? "accent" : p.verdict})` : "var(--muted)";
+    s.style.opacity = decided ? 1 : 0.55;
+
+    p.el.style.opacity = (p.verdict === "dead" && g >= 1.15 ? 0 : 1) * a * out;
+    const lx = p.px !== undefined ? lerp(p.left, p.px, pk) : p.left, ly = p.px !== undefined ? lerp(p.top, p.py, pk) : p.top;
+    p.el.style.left = lx + "px"; p.el.style.top = ly + (1 - a) * 8 + "px";
+    p.el.classList.toggle("checking", t >= SCAN && !decided);
+    for (const v of ["needed", "gist", "dead"]) p.el.classList.toggle(v, decided && p.verdict === v);
+    p.fill.style.width = p.score * ease(seg(t, SCAN, p.decide)) * 100 + "%";
+    p.pill.style.opacity = seg(t, p.decide, p.decide + 0.2) * (1 - pk);
+    if (p.ghost) p.ghost.style.opacity = (p.eat ? seg(t, p.eat.t0 + CHOMP, p.eat.t1) : 0) * (1 - seg(t, CLOSE, CLOSE + 0.4)) * out;
+    if (p.verdict !== "needed") eatMask(p, g * p.w);
+  });
+  const backIn = seg(t, DROP, DROP + 0.3);
+  total += back.size * backIn;
+  segEls[PIECES.length].style.left = x + "px";
+  segEls[PIECES.length].style.width = back.size * PXK * backIn + 1 * (backIn > 0) + "px";
+  segEls[PIECES.length].style.background = "var(--accent)";
+
+  for (const n of NOTES) {
+    const shown = n.run ? seg(t, n.after.eat.t1, n.after.eat.t1 + 0.25) : seg(t, CLOSE + 0.45, CLOSE_END + 0.1);
+    n.el.style.opacity = shown * out;
+    n.el.style.left = (n.run ? lerp(n.x0, n.px, pk) : n.px) + "px";
+    n.el.style.top = (n.run ? lerp(n.y0, n.py, pk) : n.py) + "px";
+    const nk = n.run ? pk : 1;  // a gist note only shows up closed
+    n.el.style.width = lerp(n.w, SEAM, nk) + "px";
+    n.full.style.opacity = 1 - seg(nk, 0, 0.5); n.short.style.opacity = seg(nk, 0.5, 1);
+  }
+
+  // The sweep: Drex reading the session, row by row, in one request.
+  const sr = Math.floor((t - SCAN) / SCAN_ROW);
+  if (t >= SCAN && t < SCAN_END) {
+    const p = ((t - SCAN) % SCAN_ROW) / SCAN_ROW;
+    sweep.style.opacity = 1; sweep.style.left = lerp(LEFT - 4, RIGHT + 2, p) + "px"; sweep.style.top = ROWS[sr] - 4 + "px";
+  } else sweep.style.opacity = 0;
+
+  const num = document.getElementById("num"), status = document.getElementById("status");
+  num.textContent = `${Math.round(total)}K / ${WINDOW}K`;
+  num.classList.toggle("hot", t >= FULL && total > WINDOW * 0.35 + 0.5);
+  status.innerHTML = t < FULL ? "every tool call adds to it"
+    : t < SCAN_END ? "Drex reads all of it in one request"
+    : t < CLOSE ? "eating the dead weight"
+    : t < ASK ? "<b>3.3 s</b>, <b>$0.004</b> · nothing rewritten"
+    : "<b>3.3 s</b>, <b>$0.004</b> · cut, kept word for word";
+  status.style.opacity = out; num.style.opacity = out;
+
+  crumbs.forEach((c, i) => {
+    const dt = t - c.t, e = crumbEls[i];
+    if (dt < 0 || dt > 0.6) { e.style.opacity = 0; return; }
+    e.style.opacity = (1 - dt / 0.6) * out;
+    e.style.left = c.x + c.vx * dt + "px";
+    e.style.top = c.y + c.vy * dt + 700 * dt * dt + "px";
+  });
+
+  // Archive lines fly down as each piece is eaten.
+  for (const p of cut) {
+    const t0 = p.eat.t0 + CHOMP, f = ease(seg(t, t0, t0 + 0.6));
+    const sx = p.left + p.w / 2 - p.lineW / 2, sy = p.top + 10;
+    p.line.style.opacity = seg(t, t0, t0 + 0.1) * out;
+    p.line.style.left = lerp(sx, p.lx, f) + "px"; p.line.style.top = lerp(sy, p.ly, f) - 40 * Math.sin(Math.PI * f) + "px";
+    p.line.classList.toggle("hit", p === hit && t >= ASKED);
+  }
+  const typed = Math.floor(QUESTION.length * seg(t, ASK, ASKED - 0.1));
+  const caret = t >= ASK - 0.2 && t < ASKED + 0.3 && (t < ASKED || Math.floor(t * 4) % 2 === 0);
+  const cmd = document.getElementById("cmd");
+  cmd.innerHTML = (t >= ASK - 0.2 ? '<span class="p">$</span> ' : "") + QUESTION.slice(0, typed) + (caret ? '<span class="caret"></span>' : "");
+  cmd.style.opacity = out;
+  document.getElementById("got").style.opacity = seg(t, DROP, DROP + 0.3) * out;
+
+  // Drex.
+  const s = drexAt(t);
+  const hidden = t >= OFF && t < OFF + 0.45;
+  dino.style.opacity = (hidden ? 0 : 1);
+  dino.style.left = (s.facing > 0 ? s.x - DW : s.x) + "px";
+  dino.style.top = s.base - DH + "px";
+  dino.style.transform = s.facing > 0 ? "" : "scaleX(-1)";
+  const open = s.open > 0.35;
+  parts["h-shut"].style.display = open ? "none" : "";
+  parts["h-open"].style.display = open ? "" : "none";
+  for (const l of ["stand", "a", "b"]) parts["l-" + l].style.display = s.legs === l ? "" : "none";
+  const blink = (t < EAT || t > SETTLED) && (t % 2.3) > 2.15;
+  eyes.forEach((e) => (e.style.fill = blink ? "var(--accent)" : ""));
+
+  // The passage: out of the archive into Drex's mouth, carried up, dropped at the end of the session.
+  const mouth = { x: s.x + s.facing * 6, y: s.base - DH + MOUTH + 4 };
+  const small = 0.42;
+  let bx, by, sc, bo;
+  if (t < PICK) { bo = 0; bx = hit.lx; by = hit.ly; sc = small; }
+  else if (t < CARRY) { const f = ease(seg(t, PICK, CARRY)); bx = lerp(hit.lx, mouth.x - (s.facing > 0 ? 0 : back.w * small), f); by = lerp(hit.ly, mouth.y - 10, f); sc = small; bo = 1; }
+  else if (t < DROP) { bx = mouth.x - (s.facing > 0 ? 0 : back.w * small); by = mouth.y - 10; sc = small; bo = 1; }
+  else { const f = ease(seg(t, DROP, DROP + 0.35)); const mx = mouth.x - (s.facing > 0 ? 0 : back.w * small); bx = lerp(mx, back.px, f); by = lerp(mouth.y - 10, back.py, f); sc = lerp(small, 1, f); bo = 1; }
+  back.el.style.left = bx + "px"; back.el.style.top = by + "px";
+  back.el.style.transformOrigin = "0 0"; back.el.style.transform = `scale(${sc})`;
+  back.el.style.opacity = bo * out;
+}
+window.render = render; window.END = END; window.POSTER = POSTER;
+const still = new URLSearchParams(location.search).get("t");
+if (still !== null) render(parseFloat(still));
+else { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % END); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>
