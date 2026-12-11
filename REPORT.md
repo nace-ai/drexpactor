@@ -10,8 +10,9 @@ agent in the style of FreeHand. Nothing here is published: the cases are private
    and decides, piece by piece, what stays. On the 50 held-out Intern cases it answers 88% of the questions at a 35%
    budget and 74% at 15%; Intern's summary answers 86% and 75%. The cut costs $0.004 and 3 to 4 seconds, the summary
    $0.20. Truncation answers 76% and 57%.
-2. **It keeps the start of the session, which summaries and truncation lose.** Of questions about the oldest third,
-   the cut answers 88% at 35% (all 80 held-out cases); the summary answers 70% and truncation 50% (Intern cases).
+2. **At a 35% budget it keeps the start of the session, which the summary and truncation lose.** Of questions about
+   the oldest third, the cut answers 84%, the summary 70% and truncation 48% (Intern held-out cases). At 15% the cut
+   and the summary are level there (61% and 62%).
 3. **Recall is where Drex beats search.** Nothing cut is deleted. Given one tool, `recall`, that takes a plain
    question and has Drex return the passages that answer it, an agent on a truncated 15% context answers 97%, in 2.1
    calls. The same tool on word search answers 93% in 3.5 calls; grep and read answer 93% in 3.9. After Drex's cut
@@ -127,9 +128,10 @@ is not in the seconds column; the self-edit call took 51 s (median) and 95 s (90
 
 ### Where each arm loses
 
-Questions right by the third of the history the answer is in (80 held-out cases; the last four rows are the 50
-Intern cases). "A term cut" means an exact name or value of the reference answer is no longer in the context;
-"all there" means every one still is.
+Questions right by the third of the history the answer is in. "A term cut" means an exact name or value of the
+reference answer is no longer in the context; "all there" means every one still is.
+
+All 80 held-out cases, 790 questions:
 
 | arm | oldest third | middle | newest third | missed | a term cut / all there |
 |---|---|---|---|---|---|
@@ -140,19 +142,35 @@ Intern cases). "A term cut" means an exact name or value of the reference answer
 | layout only, 15% | 53% | 70% | 85% | 243 | 142 / 101 |
 | Drex cut, 15% | 70% | 79% | 83% | 180 | 98 / 82 |
 | fast-jev-compaction | 49% | 61% | 77% | 297 | 204 / 93 |
+
+The 50 Intern held-out cases, 495 questions:
+
+| arm | oldest third | middle | newest third | missed | a term cut / all there |
+|---|---|---|---|---|---|
+| truncation, 35% | 48% | 80% | 100% | 117 | 64 / 53 |
 | LLM summary, 35% | 70% | 88% | 100% | 69 | 40 / 29 |
+| Drex cut, 35% | 84% | 87% | 94% | 57 | 27 / 30 |
 | notes + Drex cut, 35% | 84% | 91% | 93% | 51 | 21 / 30 |
+| truncation, 15% | 36% | 43% | 92% | 214 | 135 / 79 |
 | LLM summary, 15% | 62% | 70% | 94% | 122 | 75 / 47 |
+| Drex cut, 15% | 61% | 77% | 83% | 129 | 72 / 57 |
 | notes + Drex cut, 15% | 73% | 83% | 92% | 85 | 43 / 42 |
+| self-edit | 71% | 78% | 88% | 105 | 64 / 41 |
+| fast-jev-compaction | 47% | 60% | 77% | 191 | 129 / 62 |
 
 Patterns:
 
-- **Truncation and the summary forget the start; Drex's cut does not.** It pays for that in the newest third (95%
-  against 100% at 35%, 83% against 92% at 15%): only a quarter of its budget is reserved for the newest turns.
+- **Truncation forgets the start at either budget. At 35% the summary does too, and Drex's cut does not** (84%
+  against 70%). At 15% the cut and the summary are level on the oldest third (61% and 62%); the cut is ahead in the
+  middle (77% against 70%) and behind on the newest third (83% against 94%).
+- **The cut pays in the newest third** (94% against 100% at 35%): only a quarter of its budget is reserved for the
+  newest turns.
 - **About half of the cut's misses still had every answer term in the context** (42 of 78 at 35%). The fact was kept
   without the lines that explain it: a file name survives, the reason it mattered does not.
-- **At 15% the layout itself takes most of the room.** On the tuning cases the user text, agent text, call traces,
-  cut notes and newest turns filled 84% of the budget (median), leaving Drex 16% to choose with.
+- **At 15% the layout itself takes most of the room.** With every call trace kept, the user text, agent text, call
+  traces, cut notes and newest turns fill 84% of the budget (median, tuning cases). Letting Drex drop call traces
+  too brings that to 64% (50% on held-out, against 34% at a 35% budget). In 10 of the 80 held-out cases the layout
+  alone is over the 15% budget, and calls then go by rank before any output can be kept.
 - **The misses are details of code read or written long ago**: a helper's name, a test file, an exact value. With
   the archive in reach nearly all of them come back (next section).
 
@@ -223,8 +241,8 @@ message can usually be acted on from the newest turns, which every arm keeps, so
 less than the questions do; the earlier 70-case replay run showed the same (2.59 to 2.90). With a tool in reach
 the model looked something up before replying in about half the cases (0.7 to 1.1 calls).
 
-A free check on all held-out cases: of the exact names the real continuation goes on to use (paths, functions,
-commands the session had already shown), how many does the context still hold?
+A free check on all held-out cases (79 of the 80 have enough such names): of the exact names the real continuation
+goes on to use (paths, functions, commands the session had already shown), how many does the context still hold?
 
 | arm | 80 held-out | 50 Intern held-out | context (est. tokens) |
 |---|---|---|---|
@@ -282,7 +300,7 @@ Tried on the tuning cases after the note asking for decision-model-centric ideas
 |---|---|---|
 | compact every turn ("always on") | -3 at 35%, -5 at 15% | Each compaction costs about a point. Compact rarely. |
 | steer the cut by the user's waiting message | names of the next steps held: 72.2% against 70.7% at 15%, 82.7% against 84.7% at 35% | No gain. |
-| anchor the cut on the user's earlier asks | answer terms held: 71.3% at 17K tokens against 76.8% at 20K | No gain. |
+| anchor the cut on the user's earlier asks | answer terms held: 71.3% at 17K tokens, against 76.8% at 20K for the cut and 72.1% at 20K for the layout alone | No gain. |
 | finer pieces (500 and 1,000 characters) | answer terms held: 79.7% and 77.6% against 76.8% at 15%; 85.5% and 87.0% against 86.3% at 35% | Within noise. |
 | risk dial: size the cut by Drex's probabilities | rank correlation of "needed" mass cut with questions missed: about 0 over 100 cases | Drex's probabilities rank pieces inside a session; they do not say how much a session loses. |
 | a brief written from Drex's 35% cut, then Drex's cut | 87% at 15% for $0.12, against 90% for $0.22 with the brief from the whole session | Half the cost for 3 points. Held-out (50 Intern cases): 78% for $0.10, against 81% for $0.19 (-0.02 [-0.04, -0.00]) and 74% with no brief. |
@@ -290,10 +308,13 @@ Tried on the tuning cases after the note asking for decision-model-centric ideas
 ## Signals for what to build next
 
 1. **Asking Drex what to keep has reached its ceiling.** Its "needed" judgement ranks pieces only a little better
-   than chance (AUC about 0.6 on the tuning cases, against 0.48 for recency), and no steer moved it: stated intent,
+   than chance at finding the pieces that hold an answer (AUC 0.56 to 0.68 on the tuning cases across the wordings,
+   against 0.47 to 0.52 for plain recency), and no steer moved it: stated intent,
    the waiting message, past asks, finer pieces, three wordings. More work on that question is unlikely to pay.
-2. **Asking Drex with the question in hand works.** The same model gives probabilities up to 0.99 when it is told
-   what is being asked. Decisions belong at the moment the question is known: recall, not a cleverer cut.
+2. **Asking Drex with the question in hand works.** Asked what will be needed, Drex gives 0.5 or more to 1 piece in
+   150; asked which piece answers a given question, it gives 0.5 or more to 60% of the pieces it returns and 0.9 or
+   more to 18% (held-out cases).
+   Decisions belong at the moment the question is known: recall, not a cleverer cut.
 3. **Drex beats search when the agent phrases the question**, not when an exam writer does. The product surface is
    the tool.
 4. **Written notes are the one thing Drex cannot make, and they add 8 points at 15%.** A brief written from Drex's
@@ -302,7 +323,8 @@ Tried on the tuning cases after the note asking for decision-model-centric ideas
    third, so this only showed on held-out.
 6. **Keep the neighbours.** Half the misses had every term but not the explanation; keeping the lines around a kept
    piece, or the agent's sentence that used it, is untested.
-7. **The layout is the cost at 15%.** Shorter call traces and cut notes would give Drex more than 16% of the budget.
+7. **The layout is the cost at 15%.** It takes half to two thirds of the budget before Drex keeps a single output;
+   shorter call traces and cut notes are the cheapest room there is.
 8. **Drex refuses a state that quotes a data URL** (`data:image/png;base64,…`): 7 of the 80 held-out sessions. The
    client now breaks the pattern before sending; any integration that sends tool outputs needs the same.
 
@@ -313,7 +335,8 @@ compaction against the archive.
 ## What the numbers support
 
 - Against an LLM summary: the same share of questions right (88% and 86% at 35%, 74% and 75% at 15%, intervals
-  overlap), for $0.004 against $0.20, in 3 to 4 seconds, and with the start of the session kept (88% against 70%).
+  overlap), for $0.004 against $0.20, in 3 to 4 seconds. At 35% it also keeps the start of the session (84% against
+  70% of questions about the oldest third); at 15% the two are level there.
 - Against fast-jev-compaction: it chooses its own size, about 7K tokens, and answers 62%; drex-compact answers 77%
   at 15% and 90% at 35%. At equal size the two tie, so the claim is the size control and the recall, not a better
   judgement.
