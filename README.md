@@ -6,11 +6,14 @@
 <p>
   <a href="https://github.com/nace-ai/drexpactor/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/tests-GitHub_Actions-2088FF" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://discord.com/invite/nace-ai"><img src="https://img.shields.io/badge/Discord-join_the_chat-5865F2?logo=discord&logoColor=white" alt="Nace on Discord"></a>
+  <a href="https://x.com/NaceAI"><img src="https://img.shields.io/badge/X-%40NaceAI-000000?logo=x&logoColor=white" alt="Nace on X: @NaceAI"></a>
+  <a href="https://www.linkedin.com/company/nace-ai/"><img src="https://img.shields.io/badge/LinkedIn-Nace.AI-0A66C2?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIwLjQ0NyAyMC40NTJoLTMuNTU0di01LjU2OWMwLTEuMzI4LS4wMjctMy4wMzctMS44NTItMy4wMzctMS44NTMgMC0yLjEzNiAxLjQ0NS0yLjEzNiAyLjkzOXY1LjY2N0g5LjM1MVY5aDMuNDE0djEuNTYxaC4wNDZjLjQ3Ny0uOSAxLjYzNy0xLjg1IDMuMzctMS44NSAzLjYwMSAwIDQuMjY3IDIuMzcgNC4yNjcgNC44OTJ2NC44OTJ6TTUuMzM3IDcuNDMzYTIuMDYyIDIuMDYyIDAgMSAxIDAtNC4xMjUgMi4wNjIgMi4wNjIgMCAwIDEgMCA0LjEyNXptMS43ODIgMTMuMDE5SDMuNTU1VjloMy41NjR2MTEuNDUyek0yMi4yMjUgMEgxLjc3MUMuNzkyIDAgMCAuNzc0IDAgMS43Mjl2MjAuNTQyQzAgMjMuMjI3Ljc5MiAyNCAxLjc3MSAyNGgyMC40NTFDMjMuMiAyNCAyNCAyMy4yMjcgMjQgMjIuMjcxVjEuNzI5QzI0IC43NzQgMjMuMiAwIDIyLjIyMiAwaC4wMDN6Ii8%2BPC9zdmc%2BCg%3D%3D" alt="Nace on LinkedIn"></a>
 </p>
 
 [Feed it](#-feed-it) · [What survives](#-what-survives) · [Your own sessions](#feed-it-your-own-sessions) ·
 [How it bites](#-how-it-bites) · [Settings](#settings) · [Where it doesn't bite](#where-it-doesnt-bite) ·
-[Support](#support)
+[Support and community](#support-and-community)
 
 When a coding agent fills its context, it writes itself a summary and carries on from that. The summary is a model
 call, and whatever it left out is gone for good.
@@ -238,9 +241,17 @@ node eval/hosts.ts claude     # the hooks and recall in a running Claude Code; `
 There is no build step: Node runs the TypeScript as it is. The animation at the top is
 [docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it.
 
-## Support
+## Support and community
 
 For questions or support, reach out in the Nace Discord: https://discord.com/invite/nace-ai
+
+Nace is on Discord, X and LinkedIn:
+
+<p>
+  <a href="https://discord.com/invite/nace-ai"><img src="https://img.shields.io/badge/Join_us_on_Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Nace on Discord"></a>
+  <a href="https://x.com/NaceAI"><img src="https://img.shields.io/badge/Follow_%40NaceAI-000000?logo=x&logoColor=white&style=for-the-badge" alt="Nace on X: @NaceAI"></a>
+  <a href="https://www.linkedin.com/company/nace-ai/"><img src="https://img.shields.io/badge/Follow_on_LinkedIn-0A66C2?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIwLjQ0NyAyMC40NTJoLTMuNTU0di01LjU2OWMwLTEuMzI4LS4wMjctMy4wMzctMS44NTItMy4wMzctMS44NTMgMC0yLjEzNiAxLjQ0NS0yLjEzNiAyLjkzOXY1LjY2N0g5LjM1MVY5aDMuNDE0djEuNTYxaC4wNDZjLjQ3Ny0uOSAxLjYzNy0xLjg1IDMuMzctMS44NSAzLjYwMSAwIDQuMjY3IDIuMzcgNC4yNjcgNC44OTJ2NC44OTJ6TTUuMzM3IDcuNDMzYTIuMDYyIDIuMDYyIDAgMSAxIDAtNC4xMjUgMi4wNjIgMi4wNjIgMCAwIDEgMCA0LjEyNXptMS43ODIgMTMuMDE5SDMuNTU1VjloMy41NjR2MTEuNDUyek0yMi4yMjUgMEgxLjc3MUMuNzkyIDAgMCAuNzc0IDAgMS43Mjl2MjAuNTQyQzAgMjMuMjI3Ljc5MiAyNCAxLjc3MSAyNGgyMC40NTFDMjMuMiAyNCAyNCAyMy4yMjcgMjQgMjIuMjcxVjEuNzI5QzI0IC43NzQgMjMuMiAwIDIyLjIyMiAwaC4wMDN6Ii8%2BPC9zdmc%2BCg%3D%3D&style=for-the-badge" alt="Nace on LinkedIn"></a>
+</p>
 
 ## License
 
