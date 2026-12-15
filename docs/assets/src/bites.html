@@ -1,0 +1,169 @@
+<!doctype html>
+<!--
+  The README's "How it bites" diagram: one session, judged by Drex, cut, and a cut passage recalled. Rendered to
+  docs/assets/drexpactor-bites-{dark,light}.png by Chrome (?theme=light for the light one):
+
+    "$CHROME" --headless --hide-scrollbars --force-device-scale-factor=2 --window-size=1100,690 \
+      --screenshot=docs/assets/drexpactor-bites-dark.png "file://$PWD/docs/assets/src/bites.html"
+
+  The session and its scores are scripted; the rules are Drexpactor's (src/prune.ts): pieces of about 2,000
+  characters, gist kept as its head and tail, a run of cut pieces left as one note with its archive lines, a call
+  Drex calls dead eaten whole.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #12120f; --text: #eeede6; --muted: #a09f97; --faint: #4a4944; --card: #191915; --line: #2d2d28;
+    --chip: #1c1c18; --crumb: #77766e; --accent: #2fe0b0; --gist: #e8b44a; --dead: #e0705f;
+    --accent-bg: rgba(47, 224, 176, 0.10); --gist-bg: rgba(232, 180, 74, 0.10); --dead-bg: rgba(224, 112, 95, 0.10);
+  }
+  .light {
+    --bg: #faf9f5; --text: #151512; --muted: #5a5952; --faint: #c9c7be; --card: #ffffff; --line: #e0ded5;
+    --chip: #f3f2ec; --crumb: #a3a198; --accent: #0c9c78; --gist: #b7791f; --dead: #c0473a;
+    --accent-bg: rgba(12, 156, 120, 0.09); --gist-bg: rgba(183, 121, 31, 0.09); --dead-bg: rgba(192, 71, 58, 0.08);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1100px; height: 690px; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 14px/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .page { padding: 28px 30px; }
+  .cols { display: grid; grid-template-columns: 300px 70px 300px 70px 300px; }
+  .arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--crumb);
+    font-size: 26px; padding-top: 40px; }
+  .arrow small { font-size: 11px; text-align: center; line-height: 1.25; margin-top: 4px; }
+  .step { font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+  .step b { color: var(--text); font-weight: 700; margin-right: 6px; }
+  .cap { color: var(--muted); font-size: 13px; margin: 4px 0 12px; height: 54px; }
+  .col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 12px 10px; height: 372px;
+    display: flex; flex-direction: column; gap: 9px; }
+  .say { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+  .who { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--chip); border: 1px solid var(--line);
+    color: var(--muted); flex: none; }
+  .call .name { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .call .name::before { content: "▸ "; color: var(--crumb); }
+  .tiles { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .tile { width: 52px; height: 26px; border-radius: 4px; border: 1px solid var(--line); background: var(--chip);
+    font-size: 11px; display: flex; align-items: center; justify-content: center; color: var(--crumb); white-space: nowrap; }
+  .tile.needed { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .tile.gist { border-color: var(--gist); background: var(--gist-bg); color: var(--gist); }
+  .tile.dead { border-color: var(--dead); background: var(--dead-bg); color: var(--dead); }
+  .tile.excerpt { width: 70px; font-size: 10px; border-color: var(--gist); background: var(--gist-bg); color: var(--gist); }
+  .note { height: 26px; padding: 0 7px; border: 1px dashed var(--faint); border-radius: 4px; font-size: 11px;
+    color: var(--crumb); display: flex; align-items: center; }
+  .eaten { font-size: 12px; color: var(--crumb); padding: 3px 0; }
+  .eaten b { color: var(--dead); font-weight: 600; }
+  .meter { margin-top: auto; }
+  .track { position: relative; height: 10px; border-radius: 5px; background: var(--chip); border: 1px solid var(--line);
+    overflow: hidden; display: flex; }
+  .track span { height: 100%; }
+  .budget { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); left: 35%; }
+  .mlabel { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+  .legend { display: flex; gap: 12px; font-size: 13px; margin: 4px 0 12px; height: 54px; align-items: flex-start; flex-wrap: wrap; row-gap: 2px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+  .recall { margin-top: 22px; }
+  .flow { display: grid; grid-template-columns: 300px 70px 300px 70px 300px; margin-top: 10px; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 104px; }
+  .box .h { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .ask { font-size: 13px; }
+  .ask .p { color: var(--accent); }
+  .stripes { display: flex; flex-direction: column; gap: 4px; }
+  .stripes span { height: 5px; border-radius: 2px; background: var(--line); }
+  .stripes span.hit { background: var(--accent); }
+  .back { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .back .code { font-size: 13px; }
+  .back .from { font-size: 11px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="cols" id="cols"></div>
+  <div class="recall">
+    <div class="step"><b>4</b>RECALL: FETCH!</div>
+    <div class="flow">
+      <div class="box">
+        <div class="h">Later, the agent needs a cut line</div>
+        <div class="ask mono"><span class="p">›</span> recall "where is MAX_RETRY set?"</div>
+        <div class="h" style="margin:10px 0 0">A plain question, up to ten at once. The question need not name what it is after.</div>
+      </div>
+      <div class="arrow" style="padding-top:0">→</div>
+      <div class="box">
+        <div class="h">Drex reads the archive: the whole session, uncut, on your disk</div>
+        <div class="stripes" id="stripes"></div>
+      </div>
+      <div class="arrow" style="padding-top:0">→</div>
+      <div class="box back">
+        <div class="h">The passage comes back, word for word</div>
+        <div class="code mono">src/config.ts:14&nbsp;&nbsp;MAX_RETRY = 5</div>
+        <div class="from mono">from ▸ read src/config.ts · archive L1815</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  if (new URLSearchParams(location.search).get("theme") === "light") document.documentElement.classList.add("light");
+
+  // One session, three ways. Each call's output is in pieces; each piece has Drex's verdict and its chance.
+  // `cuts` are the archive lines of each run of cut pieces, in order; a call with `gone` is eaten whole.
+  const SESSION = [
+    { who: "you", text: "The upload test is flaky. Fix it." },
+    { call: "read src/config.ts", pieces: [["gist", 0.64], ["dead", 0.81]], cuts: ["L1802–1832"] },
+    { call: "npm test", pieces: [["dead", 0.93], ["dead", 0.9], ["dead", 0.88], ["needed", 0.91]], cuts: ["L1840–1955"] },
+    { call: 'find . -name "*.ts"', pieces: [["dead", 0.97], ["dead", 0.95]], gone: true },
+    { call: "read src/upload.ts", pieces: [["needed", 0.94], ["needed", 0.89], ["gist", 0.58]] },
+    { who: "agent", text: "Retries give up too early. Raising the limit." },
+  ];
+
+  const say = (s) => `<div class="say"><span class="who mono">${s.who}</span><span>${s.text}</span></div>`;
+  const call = (s, body) => `<div class="call"><div class="name mono">${s.call}</div><div class="tiles">${body}</div></div>`;
+
+  function session(s) {
+    if (s.who) return say(s);
+    return call(s, s.pieces.map(() => `<div class="tile mono">2K</div>`).join(""));
+  }
+  function judged(s) {
+    if (s.who) return say(s);
+    return call(s, s.pieces.map(([v, p]) => `<div class="tile ${v} mono">${p.toFixed(2).slice(1)}</div>`).join(""));
+  }
+  function cut(s) {
+    if (s.who) return say(s);
+    if (s.gone) return `<div class="eaten"><span class="mono">${s.call}</span> <b>eaten whole</b></div>`;
+    const out = [], cuts = [...(s.cuts || [])];
+    s.pieces.forEach(([v], i) => {
+      if (v === "needed") out.push(`<div class="tile needed mono">2K</div>`);
+      else if (v === "gist") out.push(`<div class="tile excerpt mono">head…tail</div>`);
+      else if (i === 0 || s.pieces[i - 1][0] !== "dead") out.push(`<div class="note mono">✂ ${cuts.shift()}</div>`);
+    });
+    return call(s, out.join(""));
+  }
+
+  const meter = (fill, labels, budget) =>
+    `<div class="meter"><div class="track">${fill}${budget ? '<div class="budget"></div>' : ""}</div>` +
+    `<div class="mlabel mono"><span>${labels[0]}</span><span>${labels[1]}</span></div></div>`;
+  const seg = (w, c) => `<span style="width:${w}%;background:${c}"></span>`;
+
+  const head = (n, title, cap) => `<div class="step"><b>${n}</b>${title}</div>${cap}`;
+  const caption = (t) => `<div class="cap">${t}</div>`;
+  const legend = `<div class="legend"><span><i style="background:var(--accent)"></i>needed</span>` +
+    `<span><i style="background:var(--gist)"></i>gist</span><span><i style="background:var(--dead)"></i>dead</span>` +
+    `<span style="color:var(--muted);width:100%">The number is Drex's chance for that verdict.</span></div>`;
+  const arrow = (t) => `<div class="arrow">→<small>${t}</small></div>`;
+
+  document.getElementById("cols").innerHTML = [
+    `<div>${head(1, "THE SESSION", caption("Tool outputs, cut into pieces of about 2,000 characters. Your messages and the agent's text always stay."))}` +
+      `<div class="col">${SESSION.map(session).join("")}${meter(seg(90, "var(--crumb)"), ["180K tokens", "200K window"])}</div></div>`,
+    arrow("one Drex<br>request"),
+    `<div>${head(2, "DREX JUDGES EVERY PIECE", legend)}` +
+      `<div class="col">${SESSION.map(judged).join("")}` +
+      `${meter(seg(10, "var(--crumb)") + seg(22, "var(--accent)") + seg(14, "var(--gist)") + seg(44, "var(--dead)"), ["the same 180K, judged", "200K"])}</div></div>`,
+    arrow("cut to<br>budget"),
+    `<div>${head(3, "THE CUT", caption("Needed stays word for word, gist keeps its head and tail, dead leaves a ✂ note with its archive lines."))}` +
+      `<div class="col">${SESSION.map(cut).join("")}` +
+      `${meter(seg(10, "var(--crumb)") + seg(22, "var(--accent)") + seg(2, "var(--gist)"), ["≤ 35% of the window", "200K"], true)}</div></div>`,
+  ].join("");
+
+  document.getElementById("stripes").innerHTML = [90, 70, 82, 55, 88, 64, 40].map((w, i) => `<span${i === 3 ? ' class="hit"' : ""} style="width:${w}%"></span>`).join("");
+</script>
+</body>
+</html>

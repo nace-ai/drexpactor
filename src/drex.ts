@@ -39,7 +39,7 @@ export interface DrexOptions {
   fetch?: typeof fetch;
   /** Requests in flight at once; a paid account allows 16. */
   parallel?: number;
-  /** The coding agent the caller runs in (`pi`, `claude-code`, `codex`), sent as `X-Nace-Agent`. */
+  /** The coding agent the caller runs in (`pi`), sent as `X-Nace-Agent`. */
   agent?: string;
   /** Tries before a request that cannot get through is given up; an agent waiting on a compaction wants fewer. */
   attempts?: number;

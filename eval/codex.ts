@@ -1,7 +1,12 @@
 /** A Codex rollout (`~/.codex/sessions/…/rollout-*.jsonl`) as Drexpactor reads it. Codex says the format is not a
  * stable interface: a record this does not know is passed over. */
-import type { Message } from '../messages.ts';
-import type { Transcript } from './claude.ts';
+import type { Message } from '../src/messages.ts';
+
+export interface Transcript {
+  messages: Message[];
+  /** The first message after the last compaction: from there on the agent still holds everything. */
+  since: number;
+}
 
 const textOf = (content: unknown): string =>
   typeof content === 'string' ? content : Array.isArray(content) ? content.filter((b) => typeof b?.text === 'string').map((b) => b.text).join('\n') : '';

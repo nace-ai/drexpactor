@@ -216,12 +216,11 @@ Two arms in our tables need our own data and do not run on yours: `intern-main` 
 
 ## In a running agent
 
-The eval replays sessions; it does not start an agent. Two scripts do, and both use the user's own agent logins
-and tokens, so ask first:
+The eval replays sessions; it does not start an agent. One script does, and it uses the user's own pi login and
+tokens, so ask first:
 
 ```sh
 node eval/live.ts task          # pi: a task that outgrows its budget and is compacted midway
-node eval/hosts.ts claude       # Claude Code: the hooks and recall around a real /compact; `codex` for Codex
 ```
 
 ## When something goes wrong

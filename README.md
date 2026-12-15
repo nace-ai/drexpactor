@@ -11,7 +11,7 @@
   <a href="https://www.linkedin.com/company/nace-ai/"><img src="https://img.shields.io/badge/LinkedIn-Nace.AI-0A66C2?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIwLjQ0NyAyMC40NTJoLTMuNTU0di01LjU2OWMwLTEuMzI4LS4wMjctMy4wMzctMS44NTItMy4wMzctMS44NTMgMC0yLjEzNiAxLjQ0NS0yLjEzNiAyLjkzOXY1LjY2N0g5LjM1MVY5aDMuNDE0djEuNTYxaC4wNDZjLjQ3Ny0uOSAxLjYzNy0xLjg1IDMuMzctMS44NSAzLjYwMSAwIDQuMjY3IDIuMzcgNC4yNjcgNC44OTJ2NC44OTJ6TTUuMzM3IDcuNDMzYTIuMDYyIDIuMDYyIDAgMSAxIDAtNC4xMjUgMi4wNjIgMi4wNjIgMCAwIDEgMCA0LjEyNXptMS43ODIgMTMuMDE5SDMuNTU1VjloMy41NjR2MTEuNDUyek0yMi4yMjUgMEgxLjc3MUMuNzkyIDAgMCAuNzc0IDAgMS43Mjl2MjAuNTQyQzAgMjMuMjI3Ljc5MiAyNCAxLjc3MSAyNGgyMC40NTFDMjMuMiAyNCAyNCAyMy4yMjcgMjQgMjIuMjcxVjEuNzI5QzI0IC43NzQgMjMuMiAwIDIyLjIyMiAwaC4wMDN6Ii8%2BPC9zdmc%2BCg%3D%3D" alt="Nace on LinkedIn"></a>
 </p>
 
-[Feed it](#-feed-it) · [What survives](#-what-survives) · [Your own sessions](#feed-it-your-own-sessions) ·
+[Feed it](#-feed-it) · [How it performs](#-how-it-performs) · [Your own sessions](#check-it-on-your-own-sessions) ·
 [How it bites](#-how-it-bites) · [Settings](#settings) · [Where it doesn't bite](#where-it-doesnt-bite) ·
 [Support and community](#support-and-community)
 
@@ -28,7 +28,7 @@ call, and whatever it left out is gone for good.
   (`recall`), Drex reads the whole session again with that question in hand, and returns the passages that answer
   it.
 
-It hunts in **pi**, **Claude Code** and **Codex**.
+It hunts in **[pi](https://github.com/earendil-works/pi)**, where it is the compaction: pi writes no summary at all.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -39,112 +39,39 @@ Get a key: sign in at https://console.nace.ai/dashboard and create one under **A
 a $5 credit, about a thousand compactions or recalls of a 120K-token session.
 
 ```sh
-export DREX_API_KEY=...   # in the shell your agent starts from
+export DREX_API_KEY=...   # in the shell pi starts from
 ```
 
-You need Node 22.18 or newer. Then, for your agent:
-
-**pi**
+Then install it in pi:
 
 ```sh
 pi install git:github.com/nace-ai/drexpactor
 ```
 
-**Claude Code**
-
-```sh
-claude plugin marketplace add nace-ai/drexpactor
-claude plugin install drexpactor@drexpactor
-```
-
-**Codex**
-
-```sh
-codex plugin marketplace add nace-ai/drexpactor
-codex plugin add drexpactor@drexpactor
-```
-
-Then open `/hooks` in Codex and trust the two Drexpactor hooks. Codex's sandbox blocks the network by default,
-and `recall` calls Drex: allow it once when Codex asks, or set `network_access = true` under
-`[sandbox_workspace_write]` in `~/.codex/config.toml`.
-
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
 
-## 🦴 What survives
+## 🦴 How it performs
 
-Measured on 80 real coding sessions (Intern, Claude Code and pi) that were held out while the method was tuned.
-Each is cut where the user is about to write and compacted, and the agent is asked 10 questions about the session
-that the whole session answers right. Every table and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
+80 real coding sessions, held out while Drexpactor was tuned, were compacted, and the agent was asked ten questions
+about each that the whole session answers right. Against what agents do today and three published approaches:
 
-**Against keeping the newest turns**, all 80 sessions:
-
-| | questions still answered at 35% of the window | at 15% |
+| | they answer | Drexpactor answers |
 | --- | --- | --- |
-| Keep the newest turns | 77% | 59% |
-| **Drex's cut** | **90%** | **77%** |
-| The whole session | 100% | 100% |
+| **Keeping the newest turns** | 77% | **90%**, 13 points more |
+| **The agent's own LLM summary** | 86%, at $0.20 a compaction | **88%, at $0.004**: 50 times cheaper |
+| **[FreeHand](https://github.com/microsoft/FreeHand)-style self-edit** | 79%, at $0.23 and 51 s | **88%, at $0.004 and 3.3 s**: 9 points more, 15 times faster |
+| **[fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction)** | 59%: it keeps 6% of the window and cannot be told to keep more | **90%**, 31 points more |
+| **A fresh start with a pointer** ([MemoryTax](https://zedongpeng.com/memorytax/)), searched with grep and read | 94%, in 3.9 lookups | **98%** with `recall`, in 1.7 |
 
-**Against the agent's own summary**, the 50 sessions from Intern, Nace's agent, at 35%:
+Drexpactor keeps 35% of the window here, and 15% in the last row. The summary, self-edit and pointer rows are the
+50 sessions from Intern, Nace's coding agent, which stores its summaries. Self-edit leaves 3.5K tokens to the cut's
+29.9K, and at fast-jev-compaction's own size the two are level. Every table, how the sessions and questions were
+chosen, and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
 
-| | questions still answered | cost of a compaction | time |
-| --- | --- | --- | --- |
-| Keep the newest turns | 76% | none | none |
-| The agent's LLM summary | 86% | $0.20 | not recorded |
-| **Drex's cut** | **88%** | **$0.004** | **3.3 s** |
+### Check it on your own sessions
 
-The cut and the summary are level (the difference is within the interval). The cut costs a fiftieth, and it
-remembers how the session started: of questions about the oldest third, it answers 84% and the summary 70%.
-
-**With recall**, same sessions, compacted hard to 15%. The agent may look things up before it answers:
-
-| context | how it looks things up | questions answered | calls | tokens over all rounds |
-| --- | --- | --- | --- | --- |
-| Newest turns | grep and read over the old session | 93% | 3.9 | 81.0K |
-| Newest turns | recall on word search | 93% | 3.5 | 83.9K |
-| Newest turns | **recall on Drex** | 97% | 2.1 | 55.0K |
-| **Drex's cut** | **recall on Drex** | **98%** | **1.7** | **47.0K** |
-
-**Against other approaches.** fast-jev-compaction on all 80 sessions, the other two on the 50 Intern sessions:
-
-| approach | questions answered | Drex's cut |
-| --- | --- | --- |
-| [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) on Jev. It picks its own size: 5.7K tokens, 6% of the window. | 59% | 58% at that size. Given a budget: 77% at 15%, 90% at 35%. |
-| [FreeHand](https://github.com/microsoft/FreeHand)-style self-edit: the agent rewrites its own transcript. Leaves 3.5K tokens; $0.23 and 51 s. | 79% | 88% at 35% (29.9K tokens); $0.004 and 3.3 s. |
-| Start fresh with a pointer to the old session ([MemoryTax](https://zedongpeng.com/memorytax/)), searched with grep and read. | 94% in 3.9 lookups | 98% with recall, in 1.7. |
-
-**In running agents.** One run each: a check that it works where it is installed, not a benchmark.
-
-- **pi.** Six real sessions of 113K to 180K tokens, compacted by the extension in 3.3 to 5.8 seconds and asked
-  their questions with `recall` as the only tool: 57 of 59 right at a 35% budget, 58 of 59 at 15%. In a fresh task
-  that outgrew its budget, the extension compacted between two turns in 1.2 seconds and every answer was right.
-- **Claude Code** (Sonnet). The agent read this repo's source, `/compact` ran, the files were taken away, and it
-  was asked for seven exact values. With Drexpactor: 7 of 7 in 8 tool calls. Without: 7 of 7 in 20 tool calls,
-  grepping its own transcript, at almost four times the input tokens.
-- **Codex.** The same task, with Codex compacting itself twice. With Drexpactor: 7 of 7. Without: 2 of 7.
-
-### The sessions behind the numbers
-
-They are our own working sessions on our own repositories, so they stay private. What they are:
-
-- **100 cases from 81 sessions**: 70 from Intern, 15 from Claude Code, 15 from pi. Real work, not tasks written
-  for a benchmark. 40K to 179K tokens of history before the cut (median 86K), a median of 136 messages and 70 tool
-  results. Tool outputs are three quarters of the characters.
-- **One rule cuts every session**: before a message the user typed, with 40K to 180K tokens of history before it
-  and the agent at work after it, in the part never compacted before. Sessions are taken in hash order, none by
-  hand.
-- **1,000 questions, ten a case, written by a model** that sees the history and what the session went on to do. It
-  asks for what the later work relied on: constraints, decisions and their reasons, approaches ruled out, exact
-  names and values, errors and their causes. They fall evenly on the oldest, middle and newest third.
-- **20 cases to tune on, 80 held out** for the tables.
-
-The questions are model-written and the sessions are one team's. That is why the eval ships with the repo.
-
-### Feed it your own sessions
-
-The eval is in [`eval/`](eval/), and it runs on the sessions Claude Code, pi and Codex have left on your machine.
-fast-jev-compaction, FreeHand-style self-edit and the pointer are arms of it too, to run beside the cut.
-[eval/README.md](eval/README.md) is written for a coding agent to follow. Clone the repo, start your agent in it
-and say:
+The eval ships with the repo and replays sessions already on your machine: pi's, and Claude Code's or Codex's too.
+Clone the repo, start your coding agent in it and say:
 
 > Read eval/README.md and run the eval on my sessions.
 
@@ -154,41 +81,35 @@ before anything leaves your machine. If your numbers differ from ours, we want t
 
 ## 🦷 How it bites
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/drexpactor-bites-dark.png">
+  <img src="docs/assets/drexpactor-bites-light.png" width="100%" alt="How Drexpactor compacts, in four steps. 1, the session: tool outputs are cut into pieces of about 2,000 characters, and the user's messages and the agent's text always stay. 2, one Drex request judges every piece needed, gist or dead, each with its chance. 3, the cut: needed pieces stay word for word, gist keeps its head and tail, a run of dead pieces leaves one note with its archive lines, and a call that is dead throughout is eaten whole; the session goes from 180K tokens to under 35% of a 200K window. 4, recall: later the agent asks recall where MAX_RETRY is set, Drex reads the archive, which is the whole session uncut on disk, and the passage src/config.ts:14 MAX_RETRY = 5 comes back word for word with its archive line.">
+</picture>
+
 Drex takes a typed question and a state, and returns calibrated probabilities. It reads up to 262K tokens in one
 request, so the state here is the session itself, outputs included, and the questions are about its pieces.
 
-### In pi: the cut is the compaction
-
-pi lets an extension supply the compaction, so Drexpactor does:
-
-1. Tool outputs and long tool inputs are split into pieces of about 2,000 characters. One Drex request asks of each
-   piece whether the agent needs it again: needed, the gist is enough, or dead.
-2. The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. A piece that does not
-   make it leaves a one-line note with its line numbers in the archive. Calls Drex finds dead go with their
-   outputs. Your messages and the agent's own text stay.
-3. The cut session replaces the old turns; the newest turns stay as pi keeps them.
-4. The agent gets a `recall` tool: one to ten plain questions, answered with passages from the uncut session.
+1. **The session.** Tool outputs and long tool inputs are split into pieces of about 2,000 characters. Your
+   messages and the agent's own text stay.
+2. **Drex judges every piece**, all in one request: the agent needs it again, the gist is enough, or it is dead.
+3. **The cut.** The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. What
+   makes it stays word for word, a gist piece keeps its first and last 300 characters, and the rest leaves a
+   one-line note with its lines in the archive. Calls Drex finds dead go with their outputs. The cut session
+   replaces the old turns, and the newest turns stay as pi keeps them.
+4. **recall.** Everything cut stays in an archive on your disk. The agent gets a `recall` tool: one to ten plain
+   questions, answered with passages from the uncut session.
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
 are larger than that. If Drex cannot be reached, pi's own compaction runs.
 
-### In Claude Code and Codex: beside the agent's own summary
-
-These agents write their own summary and do not let a plugin replace it. Drexpactor adds what a summary drops:
-
-1. **Before the compaction** (`PreCompact` hook) the whole session is written to the archive, and Drex judges the
-   part about to be summarised.
-2. **After it** (`SessionStart` hook, on `compact`) the agent is handed the pieces Drex ranks highest, word for
-   word, as far as the agent allows a hook to add (about 8,500 characters), and the `recall` command.
-3. **When it needs more**, the agent runs `drexpactor recall --session <id> "its question"` in its shell.
-
 ### recall: fetch!
 
-Drex ate it; ask and it brings it back.
+Drex ate it; ask and it brings it back. The agent calls the tool with its question:
 
 ```console
-$ drexpactor recall --session <id> "How much may the eval spend before it stops?"
+recall  "How much may the eval spend before it stops?"
+
 Recalled from the session archive for what is asked now, oldest first:
 
 [output t13.1 of Read {"file_path": "…/eval/lib.ts"}, its lines 1–31; archive L1802–1832]
@@ -207,9 +128,9 @@ agent still holds is not returned again.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
-| `DREXPACTOR_KEEP` | `0.35` | pi: the share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | pi: compact between turns once the context reaches this many tokens. `0` leaves the moment to pi. |
+| `DREX_API_KEY` | | Your key. Without it pi compacts as it always did. |
+| `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
+| `DREXPACTOR_AT` | `180000` | Compact between turns once the context reaches this many tokens. `0` leaves the moment to pi. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -222,24 +143,21 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 
 ## Where it doesn't bite
 
-- **Claude Code and Codex keep their own summary.** Drexpactor adds to it; it does not make their compaction
-  cheaper or faster. Only in pi does the cut replace the summary.
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
-- **No Windows yet.** The command is a POSIX shell script.
-- Codex says its session file format may change. A record Drexpactor does not know is skipped.
+- **Tried on macOS and Linux only.** It has not been run on Windows.
 
 ## Development
 
 ```sh
-npm test                      # the three adapters against a stub Drex; no key, no network
+npm test                      # the extension, the cut and recall against a stub Drex; no key, no network
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
-node eval/hosts.ts claude     # the hooks and recall in a running Claude Code; `codex` for Codex
 ```
 
 There is no build step: Node runs the TypeScript as it is. The animation at the top is
-[docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it.
+[docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
+How it bites is [docs/assets/src/bites.html](docs/assets/src/bites.html).
 
 ## Support and community
 

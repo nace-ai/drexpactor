@@ -191,7 +191,7 @@ async function task(): Promise<void> {
   const scratch = mkdtempSync(join(tmpdir(), 'drexpactor-task-'));
   for (const d of ['src', 'eval', 'test', 'pi']) cpSync(join(ROOT, d), join(scratch, d), { recursive: true });
   cpSync(join(ROOT, 'package.json'), join(scratch, 'package.json'));
-  for (const key of ['live.ts', 'hosts.ts']) rmSync(join(scratch, 'eval', key)); // they hold these questions and their answers
+  rmSync(join(scratch, 'eval', 'live.ts')); // it holds these questions and their answers
   const pi = new Pi(scratch, ['--session-dir', join(scratch, '.sessions'), '--tools', 'read,bash,write,recall'], { DREXPACTOR_AT: at, DREXPACTOR_HOME: join(scratch, 'home') });
   const ask = `Read every .ts file under src/, eval/ and pi/ in full with the read tool, one file a call, src/ first, in alphabetical order. Do not use bash to read them, do not skip any, and read each file once only: for anything in a file you have already read, use your context or recall. ` +
     `Only when you have read them all, write ANSWERS.md with the answers to these, each on its own line as "<number>. <answer>":\n` +

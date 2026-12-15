@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSy
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { rendered, tokens, type Message, type ToolCall } from '../src/messages.ts';
-import { fromCodex } from '../src/hosts/codex.ts';
+import { fromCodex } from './codex.ts';
 import { BENCH, Model, PROMPTS, QUESTIONS, fill, parts, pool, spent, writeJson } from './lib.ts';
 
 // The rule's constants, the same our Intern cases were cut by.
