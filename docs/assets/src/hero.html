@@ -111,7 +111,7 @@
   <h1 class="abs" id="title">Drexpactor</h1>
   <div class="abs tag">Compaction with teeth. It cuts; it doesn't summarise.</div>
   <div class="abs sub">Drex reads the whole session, eats the tool output your agent won't need again and keeps the rest word for word. Ask, and it gives back what it ate.</div>
-  <div class="abs chips mono"><span class="chip">pi</span><span class="chip">Claude Code</span><span class="chip">Codex</span><span class="chip">recall</span></div>
+  <div class="abs chips mono"><span class="chip">for pi</span><span class="chip">recall</span></div>
 
   <div class="abs meter">
     <div class="label mono">CONTEXT</div>
@@ -160,7 +160,7 @@ const PIECES = [
   ["t13", "bash", "gh run view --log", 24.0, "gist", 0.47, 3, 6.0],
   ["t14", "bash", "cat dist/index.js", 16.2, "dead", 0.03, 3],
 ].map(([id, kind, text, size, verdict, score, row, stub]) => ({ id, kind, text, size, verdict, score, row, stub }));
-const QUESTION = 'drexpactor recall --session 7f3a "where is MAX_RETRY set?"';
+const QUESTION = 'recall "where is MAX_RETRY set?"';  // the pi tool the agent calls
 const RECALLED = { from: "t2", kind: "recall", text: "src/config.ts:14  MAX_RETRY = 5", size: 0.3 };
 const ROWS = [318, 384, 450, 516], H = 48, LEFT = 56, RIGHT = 1144, GAP = 8;
 const WINDOW = 200, PXK = 720 / WINDOW;  // the meter's track: 720 px for a 200K window
@@ -564,7 +564,7 @@ function render(t) {
   const typed = Math.floor(QUESTION.length * seg(t, ASK, ASKED - 0.1));
   const caret = t >= ASK - 0.2 && t < ASKED + 0.3 && (t < ASKED || Math.floor(t * 4) % 2 === 0);
   const cmd = document.getElementById("cmd");
-  cmd.innerHTML = (t >= ASK - 0.2 ? '<span class="p">$</span> ' : "") + QUESTION.slice(0, typed) + (caret ? '<span class="caret"></span>' : "");
+  cmd.innerHTML = (t >= ASK - 0.2 ? '<span class="p">›</span> ' : "") + QUESTION.slice(0, typed) + (caret ? '<span class="caret"></span>' : "");
   cmd.style.opacity = out;
   document.getElementById("got").style.opacity = seg(t, DROP, DROP + 0.3) * out;
 
