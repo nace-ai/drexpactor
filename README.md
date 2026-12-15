@@ -153,9 +153,13 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 npm test                      # the extension, the cut and recall against a stub Drex; no key, no network
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
+cd python && uv run pytest    # the Python port, checked against the same cases as the TypeScript core
 ```
 
-There is no build step: Node runs the TypeScript as it is. The animation at the top is
+There is no build step: Node runs the TypeScript as it is. The Python port in
+[python/](https://github.com/nace-ai/drexpactor/tree/main/python) is for agents written in Python; the cases it is
+checked against come from the TypeScript core (`node python/tests/parity.ts` writes them, and `npm test` fails
+when they are out of date). The animation at the top is
 [docs/assets/src/hero.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
 How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/bites.html).
 
