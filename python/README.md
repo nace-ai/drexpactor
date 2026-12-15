@@ -1,9 +1,9 @@
 # drexpactor
 
-Compaction by [Drex](https://console.nace.ai) for coding agents written in Python. When the context fills, Drex
-reads the whole session and judges every piece of it: what the work still needs stays word for word, and the rest
-leaves a one-line note pointing into an archive on your disk. `recall` brings back what was cut, from plain
-questions.
+Compaction by [Drex](https://console.nace.ai) for coding agents written in Python: Hermes Agent and
+mini-swe-agent. When the context fills, Drex reads the whole session and judges every piece of it: what the work
+still needs stays word for word, and the rest leaves a one-line note pointing into an archive on your disk.
+`recall` brings back what was cut, from plain questions.
 
 This is the Python port of [drexpactor](https://github.com/nace-ai/drexpactor), which also runs in pi from npm. It
 gives the same pieces, questions and cut as the TypeScript core; the tests check both against the same cases.
@@ -24,6 +24,23 @@ The installer copies Drexpactor into `~/.hermes/plugins/drexpactor` and runs
 In Hermes, Drexpactor compacts once the prompt reaches 180K tokens or Hermes's share of the window, whichever comes
 first. The cut takes the place of the earlier turns, and the agent gets a `recall` tool. Without a key, or while
 Drex cannot be reached, Hermes's own compressor runs.
+
+## mini-swe-agent
+
+mini-swe-agent has no compaction of its own. Install Drexpactor beside it and run its agent class:
+
+```sh
+uv tool install mini-swe-agent --with drexpactor
+export DREX_API_KEY=...
+mini --agent-class drexpactor.mini.DrexpactorAgent
+```
+
+For batch runs, set `agent.agent_class: drexpactor.mini.DrexpactorDefaultAgent` in the config.
+
+Once the context reaches 180K tokens or 70% of the model's window, the model is sent the cut in place of the
+earlier turns; the trajectory keeps every message, and its `info.drexpactor` counts compactions, recalls and Drex's
+cost. The agent gets back what was cut with the command `recall "<question>"`, answered before it reaches the shell.
+Models on the Responses API are sent the whole session.
 
 ## As a library
 

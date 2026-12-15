@@ -28,9 +28,11 @@ call, and whatever it left out is gone for good.
   (`recall`), Drex reads the whole session again with that question in hand, and returns the passages that answer
   it.
 
-It hunts in **[pi](https://github.com/earendil-works/pi)** and
-**[Hermes Agent](https://github.com/NousResearch/hermes-agent)**. In both the cut is the compaction: the agent
-writes no summary at all.
+It hunts in **[pi](https://github.com/earendil-works/pi)**,
+**[Hermes Agent](https://github.com/NousResearch/hermes-agent)** and
+**[mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)**. In pi and Hermes the cut is the compaction: the
+agent writes no summary at all. mini-swe-agent has no compaction of its own; there the cut is what the model is
+sent, and the trajectory keeps every message.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -57,6 +59,14 @@ pi install npm:@nace-ai/drexpactor
 
 ```sh
 uvx drexpactor install hermes
+```
+
+**mini-swe-agent**: install Drexpactor beside it and run its agent class. For batch runs, set
+`agent.agent_class: drexpactor.mini.DrexpactorDefaultAgent` in the config.
+
+```sh
+uv tool install mini-swe-agent --with drexpactor
+mini --agent-class drexpactor.mini.DrexpactorAgent
 ```
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
@@ -107,12 +117,13 @@ request, so the state here is the session itself, outputs included, and the ques
    makes it stays word for word, a gist piece keeps its first and last 300 characters, and the rest leaves a
    one-line note with its lines in the archive. Calls Drex finds dead go with their outputs. The cut session
    replaces the old turns, and the newest turns stay as they are.
-4. **recall.** Everything cut stays in an archive on your disk. The agent gets a `recall` tool: one to ten plain
-   questions, answered with passages from the uncut session.
+4. **recall.** Everything cut stays in an archive on your disk. The agent gets `recall`, a tool or a command: one
+   to ten plain questions, answered with passages from the uncut session.
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that. If Drex cannot be reached, the agent's own compaction runs.
+are larger than that. If Drex cannot be reached, the agent's own compaction runs; mini-swe-agent, which has none,
+is sent the whole session.
 
 ### recall: fetch!
 
@@ -141,7 +152,7 @@ agent still holds is not returned again.
 | --- | --- | --- |
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. |
+| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In mini-swe-agent it also compacts by 70% of the window, as LiteLLM gives it. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -158,6 +169,8 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
   the others.
 - **In Hermes, the `compression` settings apply to Hermes's own compressor only**, the one that runs without a key
   or while Drex cannot be reached. Drexpactor reads the settings above.
+- **In mini-swe-agent, `recall` is a command given on its own**, `recall "<question>"`, and models on the
+  Responses API (`litellm_response`, `openrouter_response`, `portkey_response`) are sent the whole session.
 - **Tried on macOS and Linux only.** It has not been run on Windows.
 
 ## Development
@@ -166,7 +179,7 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 npm test                      # the extension, the cut and recall against a stub Drex; no key, no network
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
-cd python && uv run pytest    # the Python port, checked against the same cases as the TypeScript core
+cd python && uv run pytest    # the Python port and its Hermes and mini-swe-agent adapters
 ```
 
 There is no build step: Node runs the TypeScript as it is. The Python port in

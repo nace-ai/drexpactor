@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import time
 import uuid
@@ -15,19 +14,16 @@ from typing import Any
 
 from agent.context_engine import ContextEngine
 
+from .chat import NOTHING, SEP, at, carry, from_chat, keep_share, seen, text_of
 from .compact import TAIL_SHARE, compact, drex_from_env, home, keep, preface, write_archive
-from .messages import Message, ToolCall
 from .prune import newest
 from .recall import recall
 
 logger = logging.getLogger(__name__)
 
-_IMAGE_CHARS = 4_500  # an image counted as 1,500 tokens
-_SEP = "\n\n"
 _HOW = "call the recall tool with a plain question, and it returns the passages that answer it."
 _OPENING = preface("", "")[:40]
 _ARCHIVE = re.compile(r"The archive is the file (.+?), readable by line number\.")
-_NOTHING = "The archive holds nothing more that answers these: what there is, is already in your context."
 
 RECALL = {
     "name": "recall",
@@ -54,98 +50,8 @@ RECALL = {
 }
 
 
-def _number(name: str, fallback: float) -> float:
-    try:
-        n = float(os.environ[name])
-    except (KeyError, ValueError):
-        return fallback
-    return n if n >= 0 else fallback
-
-
-def _keep_share() -> float:
-    """The share of the window the agent keeps after a compaction: the held-out runs' larger budget."""
-    return _number("DREXPACTOR_KEEP", 0.35)
-
-
-def _at() -> float:
-    """Context tokens at which Drexpactor compacts: Drex reads about 260K tokens in one request. 0 leaves it to the
-    share of the window Hermes compacts at."""
-    return _number("DREXPACTOR_AT", 180_000)
-
-
-def _parts(content: Any) -> list[dict[str, Any]]:
-    if isinstance(content, str):
-        return [{"type": "text", "text": content}]
-    return [p for p in content if isinstance(p, dict)] if isinstance(content, list) else []
-
-
-def _text(content: Any) -> str:
-    return "\n".join(str(p.get("text") or "") for p in _parts(content) if p.get("type") == "text")
-
-
-def _images(content: Any) -> int:
-    return sum(_IMAGE_CHARS for p in _parts(content) if p.get("type") in ("image_url", "image", "input_image"))
-
-
-def _args(call: dict[str, Any]) -> Any:
-    raw = (call.get("function") or {}).get("arguments", call.get("arguments"))
-    if isinstance(raw, str):
-        try:
-            return json.loads(raw)
-        except ValueError:
-            return raw
-    return raw
-
-
-def from_hermes(rows: list[dict[str, Any]]) -> tuple[list[Message], list[int]]:
-    """Hermes's OpenAI-format messages as Drexpactor reads them, and for each the index of the row it came from."""
-    messages: list[Message] = []
-    at: list[int] = []
-    for n, m in enumerate(rows):
-        role, content = m.get("role"), m.get("content")
-        if role == "user":
-            text = _text(content)
-            if text.strip():
-                messages.append(Message("user", text, image_chars=_images(content)))
-                at.append(n)
-        elif role == "assistant":
-            calls = [
-                ToolCall(
-                    str(c.get("id") or ""),
-                    str((c.get("function") or {}).get("name") or c.get("name") or "tool"),
-                    _args(c),
-                )
-                for c in m.get("tool_calls") or []
-                if isinstance(c, dict)
-            ]
-            text = _text(content)
-            if text.strip() or calls:
-                messages.append(Message("assistant", text, calls=calls))
-                at.append(n)
-        elif role == "tool":
-            messages.append(
-                Message(
-                    "tool",
-                    _text(content),
-                    call_id=str(m.get("tool_call_id") or ""),
-                    name=str(m.get("name") or ""),
-                    image_chars=_images(content),
-                )
-            )
-            at.append(n)
-    return messages, at
-
-
 def _state_path(stem: str) -> Path:
     return home() / "hermes" / f"{stem}.json"
-
-
-def _carry(m: dict[str, Any], text: str) -> dict[str, Any]:
-    """The user's message with the cut in front of it, so the turns still alternate."""
-    c = m.get("content")
-    if isinstance(c, list):
-        return {**m, "content": [{"type": "text", "text": text}, *c]}
-    return {**m, "content": text + _SEP + (c or "")}
 
 
 def _uncarry(m: dict[str, Any], text: str) -> list[dict[str, Any]] | None:
@@ -155,8 +61,8 @@ def _uncarry(m: dict[str, Any], text: str) -> list[dict[str, Any]] | None:
     if isinstance(c, str):
         if c == text:
             return []
-        if c.startswith(text + _SEP):
-            return [{**m, "content": c[len(text) + len(_SEP) :]}]
+        if c.startswith(text + SEP):
+            return [{**m, "content": c[len(text) + len(SEP) :]}]
     elif isinstance(c, list) and c and isinstance(c[0], dict) and c[0].get("text") == text:
         return [{**m, "content": c[1:]}] if c[1:] else []
     return None
@@ -209,8 +115,8 @@ class DrexpactorEngine(ContextEngine):
         api_mode: str = "",
     ) -> None:
         super().update_model(model, context_length, base_url, api_key, provider, api_mode)
-        if _at():
-            self.threshold_tokens = min(self.threshold_tokens, int(_at()))
+        if at():
+            self.threshold_tokens = min(self.threshold_tokens, int(at()))
         self._model = {
             "model": model,
             "context_length": context_length,
@@ -223,7 +129,7 @@ class DrexpactorEngine(ContextEngine):
 
     def _budget(self) -> float:
         window = self.context_length or 200_000
-        return _keep_share() * (min(window, _at()) if _at() else window)
+        return keep_share() * (min(window, at()) if at() else window)
 
     def should_compress(self, prompt_tokens: int | None = None) -> bool:
         tokens = self.last_prompt_tokens if prompt_tokens is None else prompt_tokens
@@ -279,9 +185,9 @@ class DrexpactorEngine(ContextEngine):
     ) -> tuple[str, list[dict[str, Any]], dict[str, tuple[float, float]] | None]:
         """The session's name, its messages with an earlier cut put back as the messages it replaced, and that cut."""
         for i, m in enumerate(convo):
-            if m.get("role") != "user" or not _text(m.get("content")).startswith(_OPENING):
+            if m.get("role") != "user" or not text_of(m.get("content")).startswith(_OPENING):
                 continue
-            found = _ARCHIVE.search(_text(m.get("content"))[:2000])
+            found = _ARCHIVE.search(text_of(m.get("content"))[:2000])
             stem = Path(found[1]).stem if found else ""
             path = _state_path(stem)
             if not stem or not path.is_file():
@@ -299,7 +205,7 @@ class DrexpactorEngine(ContextEngine):
         while k < len(messages) and messages[k].get("role") == "system":
             k += 1
         stem, whole, prior = self._whole(messages[k:])
-        msgs, at = from_hermes(whole)
+        msgs, where = from_chat(whole)
         budget = self._budget()
         # The newest messages that fit a quarter of the budget stay, and always the whole last turn: its outputs are
         # still unread.
@@ -310,10 +216,10 @@ class DrexpactorEngine(ContextEngine):
         r = compact(msgs, drex, budget, tail_from=tail_from, prior=prior)
         archive = write_archive(stem, msgs)
         text = preface(archive, _HOW) + f"\n\n<session>\n{r.head}\n</session>"
-        first = at[tail_from] if tail_from < len(msgs) else len(whole)
+        first = where[tail_from] if tail_from < len(msgs) else len(whole)
         tail = list(whole[first:])
         if tail and tail[0].get("role") == "user":
-            tail[0] = _carry(tail[0], text)
+            tail[0] = carry(tail[0], text)
         else:
             tail.insert(0, {"role": "user", "content": text})
         state = {"text": text, "before": whole[:first], "cut": r.cut}
@@ -345,16 +251,12 @@ class DrexpactorEngine(ContextEngine):
             return json.dumps({"error": "questions: give one to ten plain questions."})
         live = [m for m in kwargs.get("messages") or [] if isinstance(m, dict) and m.get("role") != "system"]
         stem, whole, _ = self._whole(live)
-        msgs, _ = from_hermes(whole)
+        msgs, _ = from_chat(whole)
         write_archive(stem, msgs)
         # What the model has in front of it: nothing in it is returned again.
-        have = "\n".join(
-            _text(m.get("content"))
-            + "".join("\n" + json.dumps(_args(c), ensure_ascii=False) for c in m.get("tool_calls") or [])
-            for m in live
-        )
+        have = seen(live)
         try:
             r = recall(msgs, drex, questions, budget=min(10_000, 1000 * len(questions)), have=have)
         except Exception as e:
             return json.dumps({"error": f"drexpactor: {e}"})
-        return json.dumps({"recalled": r.text or _NOTHING}, ensure_ascii=False)
+        return json.dumps({"recalled": r.text or NOTHING}, ensure_ascii=False)
