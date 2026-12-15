@@ -1,7 +1,6 @@
 {
-  "name": "drexpactor",
+  "name": "@nace-ai/drexpactor",
   "version": "0.1.0",
-  "private": true,
   "description": "Context compaction for pi, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
   "keywords": [
     "pi-package",
@@ -15,6 +14,13 @@
     "type": "git",
     "url": "git+https://github.com/nace-ai/drexpactor.git"
   },
+  "homepage": "https://github.com/nace-ai/drexpactor#readme",
+  "files": [
+    "pi/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -22,7 +28,8 @@
   "pi": {
     "extensions": [
       "./pi/index.ts"
-    ]
+    ],
+    "image": "https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-hero-dark.gif"
   },
   "scripts": {
     "eval": "node eval/run.ts",
@@ -30,5 +37,8 @@
   },
   "devDependencies": {
     "fast-jev-compaction": "^0.4.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

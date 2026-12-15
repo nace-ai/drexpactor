@@ -1,11 +1,11 @@
 <a href="https://nace.ai"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/drexpactor-hero-dark.gif">
-  <img src="docs/assets/drexpactor-hero-light.gif" alt="Drexpactor, by Nace.AI: compaction with teeth. It cuts; it doesn't summarise. A coding session fills 180K tokens of a 200K context window, one tool call at a time. Drex, a pixel T-rex, reads all of it in one request and marks every piece needed, gist or dead. Then it runs along the session: it hops over what is needed, which stays word for word, bites the gist outputs down to their head, and eats the dead tool calls whole. Each cut leaves a short note with its lines in the archive, and the archive on disk keeps the whole session. The session closes up to 67K tokens, under the 35% budget. Then the agent asks recall where MAX_RETRY is set, and Drex fetches that passage back out of the archive and drops it into the session. The session is scripted; the time, cost and scores are measured: on 80 held-out sessions at a 35% budget, 90% of questions still answered against 77% for keeping the newest turns, at $0.004 and 3.3 s a compaction.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-hero-dark.gif">
+  <img src="https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-hero-light.gif" alt="Drexpactor, by Nace.AI: compaction with teeth. It cuts; it doesn't summarise. A coding session fills 180K tokens of a 200K context window, one tool call at a time. Drex, a pixel T-rex, reads all of it in one request and marks every piece needed, gist or dead. Then it runs along the session: it hops over what is needed, which stays word for word, bites the gist outputs down to their head, and eats the dead tool calls whole. Each cut leaves a short note with its lines in the archive, and the archive on disk keeps the whole session. The session closes up to 67K tokens, under the 35% budget. Then the agent asks recall where MAX_RETRY is set, and Drex fetches that passage back out of the archive and drops it into the session. The session is scripted; the time, cost and scores are measured: on 80 held-out sessions at a 35% budget, 90% of questions still answered against 77% for keeping the newest turns, at $0.004 and 3.3 s a compaction.">
 </picture></a>
 
 <p>
   <a href="https://github.com/nace-ai/drexpactor/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/tests-GitHub_Actions-2088FF" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://github.com/nace-ai/drexpactor/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="https://discord.com/invite/nace-ai"><img src="https://img.shields.io/badge/Discord-join_the_chat-5865F2?logo=discord&logoColor=white" alt="Nace on Discord"></a>
   <a href="https://x.com/NaceAI"><img src="https://img.shields.io/badge/X-%40NaceAI-000000?logo=x&logoColor=white" alt="Nace on X: @NaceAI"></a>
   <a href="https://www.linkedin.com/company/nace-ai/"><img src="https://img.shields.io/badge/LinkedIn-Nace.AI-0A66C2?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIwLjQ0NyAyMC40NTJoLTMuNTU0di01LjU2OWMwLTEuMzI4LS4wMjctMy4wMzctMS44NTItMy4wMzctMS44NTMgMC0yLjEzNiAxLjQ0NS0yLjEzNiAyLjkzOXY1LjY2N0g5LjM1MVY5aDMuNDE0djEuNTYxaC4wNDZjLjQ3Ny0uOSAxLjYzNy0xLjg1IDMuMzctMS44NSAzLjYwMSAwIDQuMjY3IDIuMzcgNC4yNjcgNC44OTJ2NC44OTJ6TTUuMzM3IDcuNDMzYTIuMDYyIDIuMDYyIDAgMSAxIDAtNC4xMjUgMi4wNjIgMi4wNjIgMCAwIDEgMCA0LjEyNXptMS43ODIgMTMuMDE5SDMuNTU1VjloMy41NjR2MTEuNDUyek0yMi4yMjUgMEgxLjc3MUMuNzkyIDAgMCAuNzc0IDAgMS43Mjl2MjAuNTQyQzAgMjMuMjI3Ljc5MiAyNCAxLjc3MSAyNGgyMC40NTFDMjMuMiAyNCAyNCAyMy4yMjcgMjQgMjIuMjcxVjEuNzI5QzI0IC43NzQgMjMuMiAwIDIyLjIyMiAwaC4wMDN6Ii8%2BPC9zdmc%2BCg%3D%3D" alt="Nace on LinkedIn"></a>
@@ -45,7 +45,7 @@ export DREX_API_KEY=...   # in the shell pi starts from
 Then install it in pi:
 
 ```sh
-pi install git:github.com/nace-ai/drexpactor
+pi install npm:@nace-ai/drexpactor
 ```
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
@@ -66,7 +66,7 @@ about each that the whole session answers right. Against what agents do today an
 Drexpactor keeps 35% of the window here, and 15% in the last row. The summary, self-edit and pointer rows are the
 50 sessions from Intern, Nace's coding agent, which stores its summaries. Self-edit leaves 3.5K tokens to the cut's
 29.9K, and at fast-jev-compaction's own size the two are level. Every table, how the sessions and questions were
-chosen, and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
+chosen, and the limits are in [eval/RESULTS.md](https://github.com/nace-ai/drexpactor/blob/main/eval/RESULTS.md).
 
 ### Check it on your own sessions
 
@@ -82,8 +82,8 @@ before anything leaves your machine. If your numbers differ from ours, we want t
 ## 🦷 How it bites
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/drexpactor-bites-dark.png">
-  <img src="docs/assets/drexpactor-bites-light.png" width="100%" alt="How Drexpactor compacts, in four steps. 1, the session: tool outputs are cut into pieces of about 2,000 characters, and the user's messages and the agent's text always stay. 2, one Drex request judges every piece needed, gist or dead, each with its chance. 3, the cut: needed pieces stay word for word, gist keeps its head and tail, a run of dead pieces leaves one note with its archive lines, and a call that is dead throughout is eaten whole; the session goes from 180K tokens to under 35% of a 200K window. 4, recall: later the agent asks recall where MAX_RETRY is set, Drex reads the archive, which is the whole session uncut on disk, and the passage src/config.ts:14 MAX_RETRY = 5 comes back word for word with its archive line.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-bites-dark.png">
+  <img src="https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-bites-light.png" width="100%" alt="How Drexpactor compacts, in four steps. 1, the session: tool outputs are cut into pieces of about 2,000 characters, and the user's messages and the agent's text always stay. 2, one Drex request judges every piece needed, gist or dead, each with its chance. 3, the cut: needed pieces stay word for word, gist keeps its head and tail, a run of dead pieces leaves one note with its archive lines, and a call that is dead throughout is eaten whole; the session goes from 180K tokens to under 35% of a 200K window. 4, recall: later the agent asks recall where MAX_RETRY is set, Drex reads the archive, which is the whole session uncut on disk, and the passage src/config.ts:14 MAX_RETRY = 5 comes back word for word with its archive line.">
 </picture>
 
 Drex takes a typed question and a state, and returns calibrated probabilities. It reads up to 262K tokens in one
@@ -156,8 +156,8 @@ node eval/live.ts task        # pi, compacting mid-task, over RPC
 ```
 
 There is no build step: Node runs the TypeScript as it is. The animation at the top is
-[docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
-How it bites is [docs/assets/src/bites.html](docs/assets/src/bites.html).
+[docs/assets/src/hero.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
+How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/bites.html).
 
 ## Support and community
 
@@ -173,4 +173,4 @@ Nace is on Discord, X and LinkedIn:
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/nace-ai/drexpactor/blob/main/LICENSE)
