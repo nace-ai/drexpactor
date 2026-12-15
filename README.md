@@ -29,10 +29,11 @@ call, and whatever it left out is gone for good.
   it.
 
 It hunts in **[pi](https://github.com/earendil-works/pi)**,
-**[Hermes Agent](https://github.com/NousResearch/hermes-agent)** and
-**[mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)**. In pi and Hermes the cut is the compaction: the
-agent writes no summary at all. mini-swe-agent has no compaction of its own; there the cut is what the model is
-sent, and the trajectory keeps every message.
+**[Hermes Agent](https://github.com/NousResearch/hermes-agent)**,
+**[mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)** and agents built on the
+**[OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)**. In pi, Hermes and OpenHands the
+cut is the compaction: the agent writes no summary at all. mini-swe-agent has no compaction of its own; there the
+cut is what the model is sent, and the trajectory keeps every message.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -67,6 +68,15 @@ uvx drexpactor install hermes
 ```sh
 uv tool install mini-swe-agent --with drexpactor
 mini --agent-class drexpactor.mini.DrexpactorAgent
+```
+
+**OpenHands Software Agent SDK**: install `drexpactor` in your agent's environment, then give the agent Drexpactor's
+condenser and the `recall` tool. Importing `drexpactor.openhands` registers the tool.
+
+```python
+from drexpactor.openhands import DrexpactorCondenser
+
+agent = Agent(llm=llm, tools=[*tools, Tool(name="recall")], condenser=DrexpactorCondenser())
 ```
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
@@ -122,8 +132,8 @@ request, so the state here is the session itself, outputs included, and the ques
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that. If Drex cannot be reached, the agent's own compaction runs; mini-swe-agent, which has none,
-is sent the whole session.
+are larger than that. If Drex cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given
+as `DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
 
 ### recall: fetch!
 
@@ -152,7 +162,7 @@ agent still holds is not returned again.
 | --- | --- | --- |
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In mini-swe-agent it also compacts by 70% of the window, as LiteLLM gives it. |
+| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In mini-swe-agent and OpenHands it also compacts by 70% of the model's window. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -171,6 +181,8 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
   or while Drex cannot be reached. Drexpactor reads the settings above.
 - **In mini-swe-agent, `recall` is a command given on its own**, `recall "<question>"`, and models on the
   Responses API (`litellm_response`, `openrouter_response`, `portkey_response`) are sent the whole session.
+- **In OpenHands, without a `fallback` condenser**, a context that overflows while Drex cannot be reached stops the
+  agent, as it would with no condenser.
 - **Tried on macOS and Linux only.** It has not been run on Windows.
 
 ## Development
@@ -180,6 +192,7 @@ npm test                      # the extension, the cut and recall against a stub
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
 cd python && uv run pytest    # the Python port and its Hermes and mini-swe-agent adapters
+uv run --with openhands-sdk pytest tests/test_openhands.py   # the OpenHands condenser; Python 3.12 or later
 ```
 
 There is no build step: Node runs the TypeScript as it is. The Python port in
