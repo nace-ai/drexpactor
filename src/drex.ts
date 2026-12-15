@@ -20,8 +20,9 @@ export interface NoulAnswer {
 export type Answer = ChoiceAnswer | NoulAnswer | { type: 'score'; score: number };
 
 const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'));
-/** Who asks, as Drex's traffic page records it: the package's own name and version. */
-export const CLIENT = `${manifest.name}/${manifest.version}`;
+/** Who asks, as Drex's traffic page records it: the package's own name, without its npm scope (Drex keeps what is
+ * before the first slash), and its version. */
+export const CLIENT = `${manifest.name.replace(/^@[^/]+\//, '')}/${manifest.version}`;
 export const MAX_QUESTIONS = 512;
 /** drex-max-v1.2 takes 262,144 tokens a request, state and questions together. */
 export const MAX_REQUEST_TOKENS = 262_144;

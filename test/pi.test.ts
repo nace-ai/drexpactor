@@ -52,8 +52,10 @@ test('pi compacts: the cut session is the summary, the tail is the one pi keeps,
   assert.match(readFileSync(details.drexpactor.archive, 'utf8'), /DEAD line 59/);
   assert.ok(Object.keys(details.drexpactor.cut).some((id) => id.startsWith('t1.')));
   const h = drex.seen.at(-1)!.headers;
-  assert.equal(h['x-nace-client'], `${manifest.name}/${manifest.version}`);
-  assert.equal(h['user-agent'], `${manifest.name}/${manifest.version}`);
+  const client = `${manifest.name.replace(/^@nace-ai\//, '')}/${manifest.version}`;
+  assert.equal(client, `drexpactor/${manifest.version}`); // the name nace-ai/drex registers
+  assert.equal(h['x-nace-client'], client);
+  assert.equal(h['user-agent'], client);
   assert.equal(h['x-nace-agent'], 'pi');
 });
 
