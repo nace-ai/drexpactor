@@ -5,6 +5,7 @@ import re
 import stat
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -52,10 +53,8 @@ def question() -> dict[str, Any]:
 
 def test_every_request_names_its_source_as_the_manifest_does(server) -> None:
     url, seen, _ = server
-    manifest = (Path(__file__).parents[1] / "pyproject.toml").read_text()
-    name = re.search(r'^name = "(.+)"', manifest, re.M)
-    version = re.search(r'^version = "(.+)"', manifest, re.M)
-    assert name and version and CLIENT == f"{name[1]}/{version[1]}"
+    name = re.search(r'^name = "(.+)"', (Path(__file__).parents[1] / "pyproject.toml").read_text(), re.M)
+    assert name and CLIENT == f"{name[1]}/{version(name[1])}"
     Drex("k", base_url=url + "/v1", agent="hermes").ask("state", {"q": question()})
     h = seen[0]["headers"]
     assert (h["x-nace-client"], h["user-agent"], h["x-nace-agent"], h["authorization"]) == (

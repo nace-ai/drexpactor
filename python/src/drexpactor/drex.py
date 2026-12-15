@@ -11,11 +11,13 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from importlib.metadata import version
 from typing import Any, TypeVar
 
+# The package's version, which the build reads from here: an agent with its own Python, such as Hermes, runs a copy
+# of the package that no installer has recorded.
+VERSION = "0.1.0"
 # Who asks, as Drex's traffic page records it: the package's name and version, the same name the npm package sends.
-CLIENT = f"drexpactor/{version('drexpactor')}"
+CLIENT = f"drexpactor/{VERSION}"
 MAX_QUESTIONS = 512
 # drex-max-v1.2 takes 262,144 tokens a request, state and questions together.
 MAX_REQUEST_TOKENS = 262_144

@@ -1,6 +1,6 @@
 [project]
 name = "drexpactor"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Compaction by Drex for coding agents in Python: what the work still needs stays word for word, and recall brings back the rest"
 readme = "README.md"
 license = "MIT"
@@ -16,6 +16,9 @@ Homepage = "https://github.com/nace-ai/drexpactor"
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/drexpactor/drex.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/drexpactor"]
