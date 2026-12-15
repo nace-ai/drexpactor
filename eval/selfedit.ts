@@ -11,7 +11,8 @@ import { CHARS_PER_TOKEN, pyJson, rendered, type Message } from '../src/messages
 import { newest } from '../src/prune.ts';
 import type { Arm } from './arms.ts';
 
-/** FreeHand's `prompt.md`, less its line about images. */
+/** FreeHand's `prompt.md`, less its line about images. FreeHand is MIT-licensed, Copyright (c) Microsoft
+ * Corporation: its notice is in THIRD_PARTY_NOTICES.md. */
 const PROMPT = `You are a coding agent. You run inside a minimal framework: one loop that sends this conversation to you, executes the tools you call, and appends their results. Nothing else is decided for you. How you approach the task, how you use your context, and so on are all yours to manage. We do not restrict how you complete the task; your goal is to complete it as efficiently and accurately as possible, giving it your best effort.
 
 Tool: bash.
