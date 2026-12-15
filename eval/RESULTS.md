@@ -19,13 +19,19 @@ To run the same eval on your own sessions, see [README.md](README.md).
 
 ## How it is measured
 
-- **Cases.** 100 real working sessions, each cut where the user was about to write: 70 from Intern (Nace's coding
-  agent), 15 from Claude Code, 15 from pi. 40K to 179K tokens of history before the cut, median 86K.
-  [How a case is built](README.md#how-a-case-is-built).
+- **Cases.** 100 cases from 81 real working sessions, each cut where the user was about to write: 70 from Intern
+  (Nace's coding agent), 15 from Claude Code, 15 from pi. Real work, not tasks written for a benchmark. 40K to 179K
+  tokens of history before the cut (median 86K), a median of 136 messages and 70 tool results. Tool outputs are
+  three quarters of the characters.
+- **One rule cuts every session**: before a message the user typed, with 40K to 180K tokens of history before it
+  and the agent at work after it, in the part never compacted before. Sessions are taken in hash order, none by
+  hand. [How a case is built](README.md#how-a-case-is-built).
 - **Split.** Wording and thresholds were set on 20 Intern cases. The other 80 (50 Intern, 30 Claude Code and pi)
   are the held-out cases every table here uses.
 - **Questions.** Ten a case, written by a model (`gpt-6.1-sol`) from the history and from what the session went on
-  to do. Only the questions the whole session answers right are scored: 790 of 800.
+  to do. They ask for what the later work relied on: constraints, decisions and their reasons, approaches ruled
+  out, exact names and values, errors and their causes. They fall evenly on the oldest, middle and newest third.
+  Only the questions the whole session answers right are scored: 790 of 800.
 - **Score.** The model answers from the compacted context and says so when the context does not tell it. Share of
   questions right; intervals are 95% bootstrap intervals over cases, paired.
 - **Budget.** A share of the case's window, 35% or 15%. The history fills 75% of the window.
@@ -124,16 +130,20 @@ One run each: a check that it works where it is installed, not a benchmark.
 
 | agent | task | with Drexpactor | without |
 | --- | --- | --- | --- |
-| pi | 6 real sessions of 113K to 180K tokens, compacted by the extension, asked their questions with `recall` as the only tool | 57 of 59 right at 35%, 58 of 59 at 15% | the eval's cut without recall: 54 and 44 of 59 |
+| pi | 6 real sessions of 113K to 180K tokens, compacted by the extension in 3.3 to 5.8 s, asked their questions with `recall` as the only tool | 57 of 59 right at 35%, 58 of 59 at 15% | the eval's cut without recall: 54 and 44 of 59 |
 | Claude Code (Sonnet) | read this repo's source, `/compact`, files removed, asked seven exact values | 7 of 7 in 8 tool calls, 7 of them recall | 7 of 7 in 20 tool calls, grepping its own transcript; almost 4 times the input tokens |
 | Codex | the same, compacting itself twice while reading | 7 of 7 after one recall and one search of the archive | 2 of 7 |
+
+In a fresh pi task that outgrew its budget, the extension compacted between two turns in 1.2 s and every answer was
+right.
 
 ## Limits
 
 - The questions are model-written and lean on exact names. They test what the agent still knows. Whether its next
   step is better was judged on 20 sessions, and no method, the newest turns included, could be told from the whole
   session.
-- The sessions are one team's work and stay private.
+- The sessions are one team's work on its own repositories, so they stay private. That is why the eval ships with
+  the repo.
 - The LLM summary is one agent's. Claude Code and pi sessions have no stored summary of the same history.
 - Self-edit and the lookup rows ran on the 50 Intern sessions only.
 - fast-jev-compaction ran with its defaults. Jev's cost was not measured.

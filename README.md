@@ -11,7 +11,7 @@
   <a href="https://www.linkedin.com/company/nace-ai/"><img src="https://img.shields.io/badge/LinkedIn-Nace.AI-0A66C2?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTIwLjQ0NyAyMC40NTJoLTMuNTU0di01LjU2OWMwLTEuMzI4LS4wMjctMy4wMzctMS44NTItMy4wMzctMS44NTMgMC0yLjEzNiAxLjQ0NS0yLjEzNiAyLjkzOXY1LjY2N0g5LjM1MVY5aDMuNDE0djEuNTYxaC4wNDZjLjQ3Ny0uOSAxLjYzNy0xLjg1IDMuMzctMS44NSAzLjYwMSAwIDQuMjY3IDIuMzcgNC4yNjcgNC44OTJ2NC44OTJ6TTUuMzM3IDcuNDMzYTIuMDYyIDIuMDYyIDAgMSAxIDAtNC4xMjUgMi4wNjIgMi4wNjIgMCAwIDEgMCA0LjEyNXptMS43ODIgMTMuMDE5SDMuNTU1VjloMy41NjR2MTEuNDUyek0yMi4yMjUgMEgxLjc3MUMuNzkyIDAgMCAuNzc0IDAgMS43Mjl2MjAuNTQyQzAgMjMuMjI3Ljc5MiAyNCAxLjc3MSAyNGgyMC40NTFDMjMuMiAyNCAyNCAyMy4yMjcgMjQgMjIuMjcxVjEuNzI5QzI0IC43NzQgMjMuMiAwIDIyLjIyMiAwaC4wMDN6Ii8%2BPC9zdmc%2BCg%3D%3D" alt="Nace on LinkedIn"></a>
 </p>
 
-[Feed it](#-feed-it) · [What survives](#-what-survives) · [Your own sessions](#feed-it-your-own-sessions) ·
+[Feed it](#-feed-it) · [How it performs](#-how-it-performs) · [Your own sessions](#check-it-on-your-own-sessions) ·
 [How it bites](#-how-it-bites) · [Settings](#settings) · [Where it doesn't bite](#where-it-doesnt-bite) ·
 [Support and community](#support-and-community)
 
@@ -70,81 +70,25 @@ and `recall` calls Drex: allow it once when Codex asks, or set `network_access =
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
 
-## 🦴 What survives
+## 🦴 How it performs
 
-Measured on 80 real coding sessions (Intern, Claude Code and pi) that were held out while the method was tuned.
-Each is cut where the user is about to write and compacted, and the agent is asked 10 questions about the session
-that the whole session answers right. Every table and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
+80 real coding sessions, held out while the method was tuned, were compacted, and the agent was asked ten questions
+about each that the whole session answers right.
 
-**Against keeping the newest turns**, all 80 sessions:
+- **It remembers more than keeping the newest turns.** Cut to 35% of the window, the agent still answers **90%** of
+  the questions. Keeping the newest turns that fit, it answers 77%. At 15%: 77% against 59%.
+- **It matches the agent's own LLM summary, at a fiftieth of the cost.** On the 50 sessions that have one, at 35%:
+  88% against 86%, at **$0.004 and 3.3 s** a compaction against $0.20.
+- **What it cut comes back.** Cut hard to 15% and given `recall`, the agent answers **98%**, in 1.7 lookups.
+  Keeping the newest turns and searching the old session with grep and read instead, it answers 93%, in 3.9.
 
-| | questions still answered at 35% of the window | at 15% |
-| --- | --- | --- |
-| Keep the newest turns | 77% | 59% |
-| **Drex's cut** | **90%** | **77%** |
-| The whole session | 100% | 100% |
+Every table is in [eval/RESULTS.md](eval/RESULTS.md): the comparisons with fast-jev-compaction, FreeHand-style
+self-edit and a fresh start with a pointer, how the sessions and questions were chosen, and the limits.
 
-**Against the agent's own summary**, the 50 sessions from Intern, Nace's agent, at 35%:
+### Check it on your own sessions
 
-| | questions still answered | cost of a compaction | time |
-| --- | --- | --- | --- |
-| Keep the newest turns | 76% | none | none |
-| The agent's LLM summary | 86% | $0.20 | not recorded |
-| **Drex's cut** | **88%** | **$0.004** | **3.3 s** |
-
-The cut and the summary are level (the difference is within the interval). The cut costs a fiftieth, and it
-remembers how the session started: of questions about the oldest third, it answers 84% and the summary 70%.
-
-**With recall**, same sessions, compacted hard to 15%. The agent may look things up before it answers:
-
-| context | how it looks things up | questions answered | calls | tokens over all rounds |
-| --- | --- | --- | --- | --- |
-| Newest turns | grep and read over the old session | 93% | 3.9 | 81.0K |
-| Newest turns | recall on word search | 93% | 3.5 | 83.9K |
-| Newest turns | **recall on Drex** | 97% | 2.1 | 55.0K |
-| **Drex's cut** | **recall on Drex** | **98%** | **1.7** | **47.0K** |
-
-**Against other approaches.** fast-jev-compaction on all 80 sessions, the other two on the 50 Intern sessions:
-
-| approach | questions answered | Drex's cut |
-| --- | --- | --- |
-| [fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction) on Jev. It picks its own size: 5.7K tokens, 6% of the window. | 59% | 58% at that size. Given a budget: 77% at 15%, 90% at 35%. |
-| [FreeHand](https://github.com/microsoft/FreeHand)-style self-edit: the agent rewrites its own transcript. Leaves 3.5K tokens; $0.23 and 51 s. | 79% | 88% at 35% (29.9K tokens); $0.004 and 3.3 s. |
-| Start fresh with a pointer to the old session ([MemoryTax](https://zedongpeng.com/memorytax/)), searched with grep and read. | 94% in 3.9 lookups | 98% with recall, in 1.7. |
-
-**In running agents.** One run each: a check that it works where it is installed, not a benchmark.
-
-- **pi.** Six real sessions of 113K to 180K tokens, compacted by the extension in 3.3 to 5.8 seconds and asked
-  their questions with `recall` as the only tool: 57 of 59 right at a 35% budget, 58 of 59 at 15%. In a fresh task
-  that outgrew its budget, the extension compacted between two turns in 1.2 seconds and every answer was right.
-- **Claude Code** (Sonnet). The agent read this repo's source, `/compact` ran, the files were taken away, and it
-  was asked for seven exact values. With Drexpactor: 7 of 7 in 8 tool calls. Without: 7 of 7 in 20 tool calls,
-  grepping its own transcript, at almost four times the input tokens.
-- **Codex.** The same task, with Codex compacting itself twice. With Drexpactor: 7 of 7. Without: 2 of 7.
-
-### The sessions behind the numbers
-
-They are our own working sessions on our own repositories, so they stay private. What they are:
-
-- **100 cases from 81 sessions**: 70 from Intern, 15 from Claude Code, 15 from pi. Real work, not tasks written
-  for a benchmark. 40K to 179K tokens of history before the cut (median 86K), a median of 136 messages and 70 tool
-  results. Tool outputs are three quarters of the characters.
-- **One rule cuts every session**: before a message the user typed, with 40K to 180K tokens of history before it
-  and the agent at work after it, in the part never compacted before. Sessions are taken in hash order, none by
-  hand.
-- **1,000 questions, ten a case, written by a model** that sees the history and what the session went on to do. It
-  asks for what the later work relied on: constraints, decisions and their reasons, approaches ruled out, exact
-  names and values, errors and their causes. They fall evenly on the oldest, middle and newest third.
-- **20 cases to tune on, 80 held out** for the tables.
-
-The questions are model-written and the sessions are one team's. That is why the eval ships with the repo.
-
-### Feed it your own sessions
-
-The eval is in [`eval/`](eval/), and it runs on the sessions Claude Code, pi and Codex have left on your machine.
-fast-jev-compaction, FreeHand-style self-edit and the pointer are arms of it too, to run beside the cut.
-[eval/README.md](eval/README.md) is written for a coding agent to follow. Clone the repo, start your agent in it
-and say:
+The eval ships with the repo and runs on the sessions Claude Code, pi and Codex have left on your machine. Clone
+the repo, start your coding agent in it and say:
 
 > Read eval/README.md and run the eval on my sessions.
 
