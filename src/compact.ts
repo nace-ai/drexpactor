@@ -6,7 +6,6 @@ import { dirname, join } from 'node:path';
 import { Drex } from './drex.ts';
 import type { Message } from './messages.ts';
 import { prune, type Pruned } from './prune.ts';
-import { candidates, shown } from './recall.ts';
 import { readSession } from './session.ts';
 
 /** Outputs are judged in pieces of about this many characters. Piece ids depend on it, so it does not vary. */
@@ -45,34 +44,6 @@ export function writeArchive(session: string, messages: Message[]): string {
 export function drexFromEnv(agent: string): Drex | undefined {
   const apiKey = process.env.DREX_API_KEY;
   return apiKey ? new Drex({ apiKey, baseUrl: process.env.DREX_BASE_URL, agent, attempts: 3 }) : undefined;
-}
-
-/** For a host that writes its own summary and takes only a short note beside it: the pieces Drex would keep word for
- * word out of what the host is about to summarise (the session from `since` on), the most needed first, as far as
- * `chars` (counted in bytes) go. */
-export async function evidence(messages: Message[], drex: Drex, o: { chars: number; since?: number }): Promise<{ text: string; pieces: number; stats: Pruned['stats'] }> {
-  const part = messages.slice(o.since ?? 0);
-  // A budget nothing reaches: every piece is judged and none is cut, and only the judgements are used.
-  const r = await prune(part, drex, { budget: Number.MAX_SAFE_INTEGER / 4, chunkChars: CHUNK, tailShare: 0 });
-  const judged = candidates(readSession(part, CHUNK), CHUNK, '').pieces;
-  // The same pieces under the ids and line numbers of the whole session, which is what the archive file holds.
-  const all = o.since ? candidates(readSession(messages, CHUNK), CHUNK, '').pieces : judged;
-  const filed = all.slice(all.length - judged.length);
-  if (filed.some((p, n) => p.text !== judged[n].text)) throw new Error('the pieces judged are not the pieces filed');
-  // A piece Drex's likeliest answer for is "dead" is not handed back, however much room is left.
-  const ranked = filed
-    .map((p, n) => ({ p, d: r.decisions[judged[n].id] }))
-    .filter(({ d }) => d && Math.max(d.needed, d.gist) >= 1 - d.needed - d.gist)
-    .sort((a, b) => b.d.needed - a.d.needed);
-  const picked: typeof filed = [];
-  let room = o.chars;
-  for (const { p } of ranked) {
-    const cost = Buffer.byteLength(p.text) + p.label.length + 40; // bytes: Codex meters a hook's context by them
-    if (cost > room) continue;
-    picked.push(p);
-    room -= cost;
-  }
-  return { text: shown(picked), pieces: picked.length, stats: r.stats };
 }
 
 /** `budget` is everything the agent keeps, the tail from `tailFrom` on included, in tokens of three characters. */

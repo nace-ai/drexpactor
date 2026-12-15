@@ -1,3 +1,0 @@
-#!/bin/sh
-# shortcut: a POSIX shell shim, so no Windows; add a .cmd beside it when someone asks.
-exec node "$(dirname "$0")/../src/cli.ts" "$@"

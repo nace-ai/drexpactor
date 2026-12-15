@@ -28,7 +28,7 @@ call, and whatever it left out is gone for good.
   (`recall`), Drex reads the whole session again with that question in hand, and returns the passages that answer
   it.
 
-It hunts in **pi**, **Claude Code** and **Codex**.
+It hunts in **[pi](https://github.com/earendil-works/pi)**, where it is the compaction: pi writes no summary at all.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -39,34 +39,14 @@ Get a key: sign in at https://console.nace.ai/dashboard and create one under **A
 a $5 credit, about a thousand compactions or recalls of a 120K-token session.
 
 ```sh
-export DREX_API_KEY=...   # in the shell your agent starts from
+export DREX_API_KEY=...   # in the shell pi starts from
 ```
 
-You need Node 22.18 or newer. Then, for your agent:
-
-**pi**
+Then install it in pi:
 
 ```sh
 pi install git:github.com/nace-ai/drexpactor
 ```
-
-**Claude Code**
-
-```sh
-claude plugin marketplace add nace-ai/drexpactor
-claude plugin install drexpactor@drexpactor
-```
-
-**Codex**
-
-```sh
-codex plugin marketplace add nace-ai/drexpactor
-codex plugin add drexpactor@drexpactor
-```
-
-Then open `/hooks` in Codex and trust the two Drexpactor hooks. Codex's sandbox blocks the network by default,
-and `recall` calls Drex: allow it once when Codex asks, or set `network_access = true` under
-`[sandbox_workspace_write]` in `~/.codex/config.toml`.
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
 
@@ -90,8 +70,8 @@ chosen, and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
 
 ### Check it on your own sessions
 
-The eval ships with the repo and runs on the sessions Claude Code, pi and Codex have left on your machine. Clone
-the repo, start your coding agent in it and say:
+The eval ships with the repo and replays sessions already on your machine: pi's, and Claude Code's or Codex's too.
+Clone the repo, start your coding agent in it and say:
 
 > Read eval/README.md and run the eval on my sessions.
 
@@ -101,41 +81,35 @@ before anything leaves your machine. If your numbers differ from ours, we want t
 
 ## 🦷 How it bites
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/drexpactor-bites-dark.png">
+  <img src="docs/assets/drexpactor-bites-light.png" width="100%" alt="How Drexpactor compacts, in four steps. 1, the session: tool outputs are cut into pieces of about 2,000 characters, and the user's messages and the agent's text always stay. 2, one Drex request judges every piece needed, gist or dead, each with its chance. 3, the cut: needed pieces stay word for word, gist keeps its head and tail, a run of dead pieces leaves one note with its archive lines, and a call that is dead throughout is eaten whole; the session goes from 180K tokens to under 35% of a 200K window. 4, recall: later the agent asks recall where MAX_RETRY is set, Drex reads the archive, which is the whole session uncut on disk, and the passage src/config.ts:14 MAX_RETRY = 5 comes back word for word with its archive line.">
+</picture>
+
 Drex takes a typed question and a state, and returns calibrated probabilities. It reads up to 262K tokens in one
 request, so the state here is the session itself, outputs included, and the questions are about its pieces.
 
-### In pi: the cut is the compaction
-
-pi lets an extension supply the compaction, so Drexpactor does:
-
-1. Tool outputs and long tool inputs are split into pieces of about 2,000 characters. One Drex request asks of each
-   piece whether the agent needs it again: needed, the gist is enough, or dead.
-2. The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. A piece that does not
-   make it leaves a one-line note with its line numbers in the archive. Calls Drex finds dead go with their
-   outputs. Your messages and the agent's own text stay.
-3. The cut session replaces the old turns; the newest turns stay as pi keeps them.
-4. The agent gets a `recall` tool: one to ten plain questions, answered with passages from the uncut session.
+1. **The session.** Tool outputs and long tool inputs are split into pieces of about 2,000 characters. Your
+   messages and the agent's own text stay.
+2. **Drex judges every piece**, all in one request: the agent needs it again, the gist is enough, or it is dead.
+3. **The cut.** The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. What
+   makes it stays word for word, a gist piece keeps its first and last 300 characters, and the rest leaves a
+   one-line note with its lines in the archive. Calls Drex finds dead go with their outputs. The cut session
+   replaces the old turns, and the newest turns stay as pi keeps them.
+4. **recall.** Everything cut stays in an archive on your disk. The agent gets a `recall` tool: one to ten plain
+   questions, answered with passages from the uncut session.
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
 are larger than that. If Drex cannot be reached, pi's own compaction runs.
 
-### In Claude Code and Codex: beside the agent's own summary
-
-These agents write their own summary and do not let a plugin replace it. Drexpactor adds what a summary drops:
-
-1. **Before the compaction** (`PreCompact` hook) the whole session is written to the archive, and Drex judges the
-   part about to be summarised.
-2. **After it** (`SessionStart` hook, on `compact`) the agent is handed the pieces Drex ranks highest, word for
-   word, as far as the agent allows a hook to add (about 8,500 characters), and the `recall` command.
-3. **When it needs more**, the agent runs `drexpactor recall --session <id> "its question"` in its shell.
-
 ### recall: fetch!
 
-Drex ate it; ask and it brings it back.
+Drex ate it; ask and it brings it back. The agent calls the tool with its question:
 
 ```console
-$ drexpactor recall --session <id> "How much may the eval spend before it stops?"
+recall  "How much may the eval spend before it stops?"
+
 Recalled from the session archive for what is asked now, oldest first:
 
 [output t13.1 of Read {"file_path": "…/eval/lib.ts"}, its lines 1–31; archive L1802–1832]
@@ -154,9 +128,9 @@ agent still holds is not returned again.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
-| `DREXPACTOR_KEEP` | `0.35` | pi: the share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | pi: compact between turns once the context reaches this many tokens. `0` leaves the moment to pi. |
+| `DREX_API_KEY` | | Your key. Without it pi compacts as it always did. |
+| `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
+| `DREXPACTOR_AT` | `180000` | Compact between turns once the context reaches this many tokens. `0` leaves the moment to pi. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -169,24 +143,21 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 
 ## Where it doesn't bite
 
-- **Claude Code and Codex keep their own summary.** Drexpactor adds to it; it does not make their compaction
-  cheaper or faster. Only in pi does the cut replace the summary.
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
-- **No Windows yet.** The command is a POSIX shell script.
-- Codex says its session file format may change. A record Drexpactor does not know is skipped.
+- **Tried on macOS and Linux only.** It has not been run on Windows.
 
 ## Development
 
 ```sh
-npm test                      # the three adapters against a stub Drex; no key, no network
+npm test                      # the extension, the cut and recall against a stub Drex; no key, no network
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
-node eval/hosts.ts claude     # the hooks and recall in a running Claude Code; `codex` for Codex
 ```
 
 There is no build step: Node runs the TypeScript as it is. The animation at the top is
-[docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it.
+[docs/assets/src/hero.html](docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
+How it bites is [docs/assets/src/bites.html](docs/assets/src/bites.html).
 
 ## Support and community
 

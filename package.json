@@ -2,12 +2,10 @@
   "name": "drexpactor",
   "version": "0.1.0",
   "private": true,
-  "description": "Context compaction for coding agents, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking. For pi, Claude Code and Codex.",
+  "description": "Context compaction for pi, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
   "keywords": [
     "pi-package",
     "pi",
-    "claude-code",
-    "codex",
     "compaction",
     "context",
     "drex"
@@ -20,9 +18,6 @@
   "type": "module",
   "engines": {
     "node": ">=22.18"
-  },
-  "bin": {
-    "drexpactor": "bin/drexpactor"
   },
   "pi": {
     "extensions": [
