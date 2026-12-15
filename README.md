@@ -72,18 +72,21 @@ There is nothing else to set up. Work as usual; the next time the context fills,
 
 ## 🦴 How it performs
 
-80 real coding sessions, held out while the method was tuned, were compacted, and the agent was asked ten questions
-about each that the whole session answers right.
+80 real coding sessions, held out while Drexpactor was tuned, were compacted, and the agent was asked ten questions
+about each that the whole session answers right. Against what agents do today and three published approaches:
 
-- **It remembers more than keeping the newest turns.** Cut to 35% of the window, the agent still answers **90%** of
-  the questions. Keeping the newest turns that fit, it answers 77%. At 15%: 77% against 59%.
-- **It matches the agent's own LLM summary, at a fiftieth of the cost.** On the 50 sessions that have one, at 35%:
-  88% against 86%, at **$0.004 and 3.3 s** a compaction against $0.20.
-- **What it cut comes back.** Cut hard to 15% and given `recall`, the agent answers **98%**, in 1.7 lookups.
-  Keeping the newest turns and searching the old session with grep and read instead, it answers 93%, in 3.9.
+| | they answer | Drexpactor answers |
+| --- | --- | --- |
+| **Keeping the newest turns** | 77% | **90%**, 13 points more |
+| **The agent's own LLM summary** | 86%, at $0.20 a compaction | **88%, at $0.004**: 50 times cheaper |
+| **[FreeHand](https://github.com/microsoft/FreeHand)-style self-edit** | 79%, at $0.23 and 51 s | **88%, at $0.004 and 3.3 s**: 9 points more, 15 times faster |
+| **[fast-jev-compaction](https://github.com/tamaratran/fast-jev-compaction)** | 59%: it keeps 6% of the window and cannot be told to keep more | **90%**, 31 points more |
+| **A fresh start with a pointer** ([MemoryTax](https://zedongpeng.com/memorytax/)), searched with grep and read | 94%, in 3.9 lookups | **98%** with `recall`, in 1.7 |
 
-Every table is in [eval/RESULTS.md](eval/RESULTS.md): the comparisons with fast-jev-compaction, FreeHand-style
-self-edit and a fresh start with a pointer, how the sessions and questions were chosen, and the limits.
+Drexpactor keeps 35% of the window here, and 15% in the last row. The summary, self-edit and pointer rows are the
+50 sessions from Intern, Nace's coding agent, which stores its summaries. Self-edit leaves 3.5K tokens to the cut's
+29.9K, and at fast-jev-compaction's own size the two are level. Every table, how the sessions and questions were
+chosen, and the limits are in [eval/RESULTS.md](eval/RESULTS.md).
 
 ### Check it on your own sessions
 
