@@ -12,17 +12,12 @@ from pathlib import Path
 from .drex import VERSION
 
 SOURCE = Path(__file__).resolve().parent
-PLUGIN = f"""name: drexpactor
-version: {VERSION}
-description: "Compaction by Drex: what the work still needs stays word for word, and recall brings back the rest."
-author: Nace.AI
-provides_tools:
-  - recall
-"""
 
 
 def _tree(root: Path) -> dict[str, bytes]:
-    return {p.name: p.read_bytes() for p in sorted(root.glob("*.py"))}
+    """The plugin as Hermes loads it: the package's Python files and its manifest, `plugin.yaml`, which Hermes's
+    plugin catalog installs from the repository too."""
+    return {p.name: p.read_bytes() for p in sorted([*root.glob("*.py"), *root.glob("plugin.yaml")])}
 
 
 def install_hermes(home: Path, force: bool, select: bool) -> int:
@@ -32,17 +27,13 @@ def install_hermes(home: Path, force: bool, select: bool) -> int:
             file=sys.stderr,
         )
         return 1
-    files = {**_tree(SOURCE), "plugin.yaml": PLUGIN.encode()}
+    files = _tree(SOURCE)
     dest = home / "plugins" / "drexpactor"
     if dest.is_symlink() or (dest.exists() and not dest.is_dir()):
         print(f"{dest} exists and is not a plain directory; remove it by hand and run again.", file=sys.stderr)
         return 1
     if dest.is_dir():
-        there = {
-            **_tree(dest),
-            **({"plugin.yaml": (dest / "plugin.yaml").read_bytes()} if (dest / "plugin.yaml").is_file() else {}),
-        }
-        if there == files:
+        if _tree(dest) == files:
             print(f"{dest} is already up to date.", flush=True)
         elif not force:
             print(
