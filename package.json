@@ -1,6 +1,6 @@
 {
   "name": "@nace-ai/drexpactor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Context compaction for pi and OpenCode, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
   "keywords": [
     "pi-package",
