@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
+from pathlib import Path
 from typing import Any
 
+from .compact import home, keep, preface
 from .messages import Message, ToolCall
 
 IMAGE_CHARS = 4_500  # an image counted as 1,500 tokens
@@ -123,3 +126,80 @@ def seen(rows: list[dict[str, Any]]) -> str:
         + "".join("\n" + json.dumps(_args(c), ensure_ascii=False) for c in m.get("tool_calls") or [])
         for m in rows
     )
+
+
+_OPENING = preface("", "")[:40]  # how a cut opens, whatever its archive
+_ARCHIVE = re.compile(r"The archive is the file (.+?), readable by line number\.")
+
+# The recall tool, for hosts that take OpenAI tool schemas.
+RECALL = {
+    "name": "recall",
+    "description": (
+        "Ask the session archive. After a compaction, parts of the earlier session are cut from your context and a "
+        "note marks each cut. recall takes what you need to know as plain questions and returns the passages of the "
+        "earlier session that hold the answers, with their archive lines. When your context has cut notes "
+        '("… omitted …; archive L…") and you need an exact name, value, piece of code or output from before them, '
+        "call recall with the question before reading files again or guessing."
+    ),
+    "parameters": {
+        "type": "object",
+        "required": ["questions"],
+        "properties": {
+            "questions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {"type": "string"},
+                "description": "Each thing you need to know, as a plain question.",
+            }
+        },
+    },
+}
+
+
+def _state_path(folder: str, stem: str) -> Path:
+    return home() / folder / f"{stem}.json"
+
+
+def _uncarry(m: dict[str, Any], text: str) -> list[dict[str, Any]] | None:
+    """What is left of a message that carries the cut `text`: the user's own message, if any. None when it does not
+    carry it."""
+    c = m.get("content")
+    if isinstance(c, str):
+        if c == text:
+            return []
+        if c.startswith(text + SEP):
+            return [{**m, "content": c[len(text) + len(SEP) :]}]
+    elif isinstance(c, list) and c and isinstance(c[0], dict) and c[0].get("text") == text:
+        return [{**m, "content": c[1:]}] if c[1:] else []
+    return None
+
+
+def restore(
+    convo: list[dict[str, Any]], folder: str
+) -> tuple[str, list[dict[str, Any]], dict[str, tuple[float, float]] | None, int, int]:
+    """A host whose cut replaces the earlier turns keeps what it replaced in `DREXPACTOR_HOME/<folder>/`, named as
+    the archive the cut points to. This gives the session's name, its messages with the cut put back as the messages
+    it replaced, that cut, and where it was: `convo[i]` stood for `whole[i : i + n]`. With no cut, the name is "" and
+    `i` is -1."""
+    for i, m in enumerate(convo):
+        if m.get("role") != "user" or not text_of(m.get("content")).startswith(_OPENING):
+            continue
+        found = _ARCHIVE.search(text_of(m.get("content"))[:2000])
+        stem = Path(found[1]).stem if found else ""
+        path = _state_path(folder, stem)
+        if not stem or not path.is_file():
+            continue
+        state = json.loads(path.read_text(encoding="utf-8"))
+        rest = _uncarry(m, state["text"])
+        if rest is None:
+            continue
+        prior = {k: (v[0], v[1]) for k, v in state["cut"].items()}
+        return stem, convo[:i] + state["before"] + rest + convo[i + 1 :], prior, i, len(state["before"]) + len(rest)
+    return "", list(convo), None, -1, 0
+
+
+def save(folder: str, stem: str, text: str, before: list[dict[str, Any]], cut: dict[str, Any]) -> None:
+    """What `restore` reads: the cut `text`, the messages it replaced, and what Drex judged."""
+    state = {"text": text, "before": before, "cut": cut}
+    keep(_state_path(folder, stem), json.dumps(state, ensure_ascii=False, default=str))
