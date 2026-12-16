@@ -28,12 +28,12 @@ call, and whatever it left out is gone for good.
   (`recall`), Drex reads the whole session again with that question in hand, and returns the passages that answer
   it.
 
-It hunts in **[pi](https://github.com/earendil-works/pi)**,
+It hunts in **[pi](https://github.com/earendil-works/pi)**, **[OpenCode](https://opencode.ai)**,
 **[Hermes Agent](https://github.com/NousResearch/hermes-agent)**,
 **[mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)** and agents built on the
-**[OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)**. In pi, Hermes and OpenHands the
-cut is the compaction: the agent writes no summary at all. mini-swe-agent has no compaction of its own; there the
-cut is what the model is sent, and the trajectory keeps every message.
+**[OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)**. In pi, OpenCode, Hermes and
+OpenHands the cut is the compaction: the agent writes no summary at all. mini-swe-agent has no compaction of its own;
+there the cut is what the model is sent, and the trajectory keeps every message.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -53,6 +53,12 @@ Then, for your agent:
 
 ```sh
 pi install npm:@nace-ai/drexpactor
+```
+
+**OpenCode**: add the plugin to `opencode.json` (yours is `~/.config/opencode/opencode.json`, or one in your project)
+
+```json
+{ "plugin": ["@nace-ai/drexpactor"] }
 ```
 
 **Hermes Agent**: this copies Drexpactor into `~/.hermes/plugins/drexpactor` and makes it Hermes's context engine
@@ -132,8 +138,9 @@ request, so the state here is the session itself, outputs included, and the ques
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that. If Drex cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given
-as `DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
+are larger than that; in OpenCode, mini-swe-agent and OpenHands it also compacts by 70% of the window. If Drex
+cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given as
+`DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
 
 ### recall: fetch!
 
@@ -162,7 +169,7 @@ agent still holds is not returned again.
 | --- | --- | --- |
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In mini-swe-agent and OpenHands it also compacts by 70% of the model's window. |
+| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In OpenCode, mini-swe-agent and OpenHands it also compacts by 70% of the model's window. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -177,6 +184,8 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
+- **In OpenCode, `/compact` runs OpenCode's own compaction.** Drexpactor cuts what each request sends, and
+  OpenCode's own copy of the session stays whole.
 - **In Hermes, the `compression` settings apply to Hermes's own compressor only**, the one that runs without a key
   or while Drex cannot be reached. Drexpactor reads the settings above.
 - **In mini-swe-agent, `recall` is a command given on its own**, `recall "<question>"`, and models on the
@@ -188,7 +197,7 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 ## Development
 
 ```sh
-npm test                      # the extension, the cut and recall against a stub Drex; no key, no network
+npm test                      # the pi and OpenCode plugins, the cut and recall against a stub Drex; no key, no network
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
 cd python && uv run pytest    # the Python port and its Hermes and mini-swe-agent adapters

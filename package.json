@@ -1,10 +1,12 @@
 {
   "name": "@nace-ai/drexpactor",
   "version": "0.1.0",
-  "description": "Context compaction for pi, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
+  "description": "Context compaction for pi and OpenCode, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
   "keywords": [
     "pi-package",
     "pi",
+    "opencode",
+    "opencode-plugin",
     "compaction",
     "context",
     "drex"
@@ -17,11 +19,15 @@
   "homepage": "https://github.com/nace-ai/drexpactor#readme",
   "files": [
     "pi/",
+    "opencode/",
     "src/",
     "README.md",
     "LICENSE"
   ],
   "type": "module",
+  "exports": {
+    "./server": "./opencode/index.ts"
+  },
   "engines": {
     "node": ">=22.18"
   },
@@ -31,14 +37,17 @@
     ],
     "image": "https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-hero-dark.gif"
   },
+  "peerDependencies": {
+    "@opencode-ai/plugin": ">=1.14.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "eval": "node eval/run.ts",
     "test": "node --test"
   },
   "devDependencies": {
     "fast-jev-compaction": "^0.4.1"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }
