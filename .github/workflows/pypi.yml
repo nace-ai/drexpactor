@@ -1,0 +1,26 @@
+name: pypi
+
+# A tag python-v<version> publishes python/ to PyPI, by trusted publishing: no token is stored.
+on:
+  push:
+    tags: ["python-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: test "python-v$(grep -oP '^VERSION = "\K[^"]+' src/drexpactor/drex.py)" = "$GITHUB_REF_NAME"
+        working-directory: python
+      - run: uv build
+        working-directory: python
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
