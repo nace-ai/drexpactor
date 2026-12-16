@@ -1,0 +1,2886 @@
+{
+ "sessions": {
+  "basic": [
+   {
+    "role": "user",
+    "text": "Fix the failing test. Never edit src/generated.",
+    "own": true
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "x1",
+      "name": "read",
+      "args": {
+       "path": "dead.ts"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "x1",
+    "name": "read",
+    "text": "DEAD 0: valeur é—中 0 \nDEAD 1: value 31 ·\nDEAD 2: value 62 ··\nDEAD 3: value 93 ···\nDEAD 4: value 124 ····\nDEAD 5: value 155 ·····\nDEAD 6: value 186 ······\nDEAD 7: valeur é—中 217 ·······\nDEAD 8: value 248 ········\nDEAD 9: value 279 ·········\nDEAD 10: value 310 ··········\nDEAD 11: value 341 ···········\nDEAD 12: value 372 ············\nDEAD 13: value 403 ·············\nDEAD 14: valeur é—中 434 ··············\nDEAD 15: value 465 ···············\nDEAD 16: value 496 ················\nDEAD 17: value 527 ·················\nDEAD 18: value 558 ··················\nDEAD 19: value 589 ···················\nDEAD 20: value 620 ····················\nDEAD 21: valeur é—中 651 ·····················\nDEAD 22: value 682 ······················\nDEAD 23: value 713 \nDEAD 24: value 744 ·\nDEAD 25: value 775 ··\nDEAD 26: value 806 ···\nDEAD 27: value 837 ····\nDEAD 28: valeur é—中 868 ·····\nDEAD 29: value 899 ······\nDEAD 30: value 930 ·······\nDEAD 31: value 961 ········\nDEAD 32: value 992 ·········\nDEAD 33: value 26 ··········\nDEAD 34: value 57 ···········\nDEAD 35: valeur é—中 88 ············\nDEAD 36: value 119 ·············\nDEAD 37: value 150 ··············\nDEAD 38: value 181 ···············\nDEAD 39: value 212 ················\nDEAD 40: value 243 ·················\nDEAD 41: value 274 ··················\nDEAD 42: valeur é—中 305 ···················\nDEAD 43: value 336 ····················\nDEAD 44: value 367 ·····················\nDEAD 45: value 398 ······················\nDEAD 46: value 429 \nDEAD 47: value 460 ·\nDEAD 48: value 491 ··\nDEAD 49: valeur é—中 522 ···\nDEAD 50: value 553 ····\nDEAD 51: value 584 ·····\nDEAD 52: value 615 ······\nDEAD 53: value 646 ·······\nDEAD 54: value 677 ········\nDEAD 55: value 708 ·········\nDEAD 56: valeur é—中 739 ··········\nDEAD 57: value 770 ···········\nDEAD 58: value 801 ············\nDEAD 59: value 832 ·············",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "That file is unrelated.",
+    "calls": [
+     {
+      "id": "x2",
+      "name": "read",
+      "args": {
+       "path": "live.ts"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "x2",
+    "name": "read",
+    "text": "LIVE 0: valeur é—中 0 \nLIVE 1: value 31 ·\nLIVE 2: value 62 ··\nLIVE 3: value 93 ···\nLIVE 4: value 124 ····\nLIVE 5: value 155 ·····\nLIVE 6: value 186 ······\nLIVE 7: valeur é—中 217 ·······\nLIVE 8: value 248 ········\nLIVE 9: value 279 ·········\nLIVE 10: value 310 ··········\nLIVE 11: value 341 ···········\nLIVE 12: value 372 ············\nLIVE 13: value 403 ·············\nLIVE 14: valeur é—中 434 ··············\nLIVE 15: value 465 ···············\nLIVE 16: value 496 ················\nLIVE 17: value 527 ·················\nLIVE 18: value 558 ··················\nLIVE 19: value 589 ···················\nLIVE 20: value 620 ····················\nLIVE 21: valeur é—中 651 ·····················\nLIVE 22: value 682 ······················\nLIVE 23: value 713 \nLIVE 24: value 744 ·\nLIVE 25: value 775 ··\nLIVE 26: value 806 ···\nLIVE 27: value 837 ····\nLIVE 28: valeur é—中 868 ·····\nLIVE 29: value 899 ······\nLIVE 30: value 930 ·······\nLIVE 31: value 961 ········\nLIVE 32: value 992 ·········\nLIVE 33: value 26 ··········\nLIVE 34: value 57 ···········\nLIVE 35: valeur é—中 88 ············\nLIVE 36: value 119 ·············\nLIVE 37: value 150 ··············\nLIVE 38: value 181 ···············\nLIVE 39: value 212 ················\nLIVE 40: value 243 ·················\nLIVE 41: value 274 ··················\nLIVE 42: valeur é—中 305 ···················\nLIVE 43: value 336 ····················\nLIVE 44: value 367 ·····················\nLIVE 45: value 398 ······················\nLIVE 46: value 429 \nLIVE 47: value 460 ·\nLIVE 48: value 491 ··\nLIVE 49: valeur é—中 522 ···\nLIVE 50: value 553 ····\nLIVE 51: value 584 ·····\nLIVE 52: value 615 ······\nLIVE 53: value 646 ·······\nLIVE 54: value 677 ········\nLIVE 55: value 708 ·········\nLIVE 56: valeur é—中 739 ··········\nLIVE 57: value 770 ···········\nLIVE 58: value 801 ············\nLIVE 59: value 832 ·············",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "The bug is in live.ts.",
+    "calls": []
+   }
+  ],
+  "mixed": [
+   {
+    "role": "user",
+    "text": "Réparer le test — never touch 中文/gen.ts",
+    "own": true
+   },
+   {
+    "role": "user",
+    "text": "[note] CI is red on main",
+    "own": false,
+    "imageChars": 4500
+   },
+   {
+    "role": "assistant",
+    "text": "Looking.",
+    "calls": [
+     {
+      "id": "m1",
+      "name": "bash",
+      "args": {
+       "command": "npm test",
+       "timeout": 120,
+       "env": {
+        "CI": true
+       },
+       "note": "é—中",
+       "list": [
+        1,
+        2.5,
+        null
+       ]
+      }
+     },
+     {
+      "id": "m2",
+      "name": "read",
+      "args": {
+       "path": "src/a.ts"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "m1",
+    "name": "bash",
+    "text": "FAIL 0: valeur é—中 0 \nFAIL 1: value 31 ·\nFAIL 2: value 62 ··\nFAIL 3: value 93 ···\nFAIL 4: value 124 ····\nFAIL 5: value 155 ·····\nFAIL 6: value 186 ······\nFAIL 7: valeur é—中 217 ·······\nFAIL 8: value 248 ········\nFAIL 9: value 279 ·········\nFAIL 10: value 310 ··········\nFAIL 11: value 341 ···········\nFAIL 12: value 372 ············\nFAIL 13: value 403 ·············\nFAIL 14: valeur é—中 434 ··············\nFAIL 15: value 465 ···············\nFAIL 16: value 496 ················\nFAIL 17: value 527 ·················\nFAIL 18: value 558 ··················\nFAIL 19: value 589 ···················\nFAIL 20: value 620 ····················\nFAIL 21: valeur é—中 651 ·····················\nFAIL 22: value 682 ······················\nFAIL 23: value 713 \nFAIL 24: value 744 ·\nFAIL 25: value 775 ··\nFAIL 26: value 806 ···\nFAIL 27: value 837 ····\nFAIL 28: valeur é—中 868 ·····\nFAIL 29: value 899 ······\nFAIL 30: value 930 ·······\nFAIL 31: value 961 ········\nFAIL 32: value 992 ·········\nFAIL 33: value 26 ··········\nFAIL 34: value 57 ···········\nFAIL 35: valeur é—中 88 ············\nFAIL 36: value 119 ·············\nFAIL 37: value 150 ··············\nFAIL 38: value 181 ···············\nFAIL 39: value 212 ················\nFAIL 40: value 243 ·················\nFAIL 41: value 274 ··················\nFAIL 42: valeur é—中 305 ···················\nFAIL 43: value 336 ····················\nFAIL 44: value 367 ·····················\nFAIL 45: value 398 ······················\nFAIL 46: value 429 \nFAIL 47: value 460 ·\nFAIL 48: value 491 ··\nFAIL 49: valeur é—中 522 ···\nFAIL 50: value 553 ····\nFAIL 51: value 584 ·····\nFAIL 52: value 615 ······\nFAIL 53: value 646 ·······\nFAIL 54: value 677 ········\nFAIL 55: value 708 ·········\nFAIL 56: valeur é—中 739 ··········\nFAIL 57: value 770 ···········\nFAIL 58: value 801 ············\nFAIL 59: value 832 ·············\nFAIL 60: value 863 ··············\nFAIL 61: value 894 ···············\nFAIL 62: value 925 ················\nFAIL 63: valeur é—中 956 ·················\nFAIL 64: value 987 ··················\nFAIL 65: value 21 ···················\nFAIL 66: value 52 ····················\nFAIL 67: value 83 ·····················\nFAIL 68: value 114 ······················\nFAIL 69: value 145 \nFAIL 70: valeur é—中 176 ·\nFAIL 71: value 207 ··\nFAIL 72: value 238 ···\nFAIL 73: value 269 ····\nFAIL 74: value 300 ·····\nFAIL 75: value 331 ······\nFAIL 76: value 362 ·······\nFAIL 77: valeur é—中 393 ········\nFAIL 78: value 424 ·········\nFAIL 79: value 455 ··········\nFAIL 80: value 486 ···········\nFAIL 81: value 517 ············\nFAIL 82: value 548 ·············\nFAIL 83: value 579 ··············\nFAIL 84: valeur é—中 610 ···············\nFAIL 85: value 641 ················\nFAIL 86: value 672 ·················\nFAIL 87: value 703 ··················\nFAIL 88: value 734 ···················\nFAIL 89: value 765 ····················\nFAIL 90: value 796 ·····················\nFAIL 91: valeur é—中 827 ······················\nFAIL 92: value 858 \nFAIL 93: value 889 ·\nFAIL 94: value 920 ··\nFAIL 95: value 951 ···\nFAIL 96: value 982 ····\nFAIL 97: value 16 ·····\nFAIL 98: valeur é—中 47 ······\nFAIL 99: value 78 ·······\nFAIL 100: value 109 ········\nFAIL 101: value 140 ·········\nFAIL 102: value 171 ··········\nFAIL 103: value 202 ···········\nFAIL 104: value 233 ············\nFAIL 105: valeur é—中 264 ·············\nFAIL 106: value 295 ··············\nFAIL 107: value 326 ···············\nFAIL 108: value 357 ················\nFAIL 109: value 388 ·················\nFAIL 110: value 419 ··················\nFAIL 111: value 450 ···················\nFAIL 112: valeur é—中 481 ····················\nFAIL 113: value 512 ·····················\nFAIL 114: value 543 ······················\nFAIL 115: value 574 \nFAIL 116: value 605 ·\nFAIL 117: value 636 ··\nFAIL 118: value 667 ···\nFAIL 119: valeur é—中 698 ····\n",
+    "error": true
+   },
+   {
+    "role": "tool",
+    "callId": "m2",
+    "name": "read",
+    "text": "a.ts 0: valeur é—中 0 \na.ts 1: value 31 ·\na.ts 2: value 62 ··\na.ts 3: value 93 ···\na.ts 4: value 124 ····\na.ts 5: value 155 ·····\na.ts 6: value 186 ······\na.ts 7: valeur é—中 217 ·······\na.ts 8: value 248 ········\na.ts 9: value 279 ·········\na.ts 10: value 310 ··········\na.ts 11: value 341 ···········\na.ts 12: value 372 ············\na.ts 13: value 403 ·············\na.ts 14: valeur é—中 434 ··············\na.ts 15: value 465 ···············\na.ts 16: value 496 ················\na.ts 17: value 527 ·················\na.ts 18: value 558 ··················\na.ts 19: value 589 ···················\na.ts 20: value 620 ····················\na.ts 21: valeur é—中 651 ·····················\na.ts 22: value 682 ······················\na.ts 23: value 713 \na.ts 24: value 744 ·\na.ts 25: value 775 ··\na.ts 26: value 806 ···\na.ts 27: value 837 ····\na.ts 28: valeur é—中 868 ·····\na.ts 29: value 899 ······\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nend 0: valeur é—中 0 \nend 1: value 31 ·\nend 2: value 62 ··\nend 3: value 93 ···\nend 4: value 124 ····\nend 5: value 155 ·····\nend 6: value 186 ······\nend 7: valeur é—中 217 ·······\nend 8: value 248 ········\nend 9: value 279 ·········\nend 10: value 310 ··········\nend 11: value 341 ···········\nend 12: value 372 ············\nend 13: value 403 ·············\nend 14: valeur é—中 434 ··············\nend 15: value 465 ···············\nend 16: value 496 ················\nend 17: value 527 ·················\nend 18: value 558 ··················\nend 19: value 589 ···················\nend 20: value 620 ····················\nend 21: valeur é—中 651 ·····················\nend 22: value 682 ······················\nend 23: value 713 \nend 24: value 744 ·\nend 25: value 775 ··\nend 26: value 806 ···\nend 27: value 837 ····\nend 28: valeur é—中 868 ·····\nend 29: value 899 ······\nend 30: value 930 ·······\nend 31: value 961 ········\nend 32: value 992 ·········\nend 33: value 26 ··········\nend 34: value 57 ···········\nend 35: valeur é—中 88 ············\nend 36: value 119 ·············\nend 37: value 150 ··············\nend 38: value 181 ···············\nend 39: value 212 ················",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "m3",
+      "name": "write",
+      "args": {
+       "path": "src/b.ts",
+       "content": "content 0: valeur é—中 0 \ncontent 1: value 31 ·\ncontent 2: value 62 ··\ncontent 3: value 93 ···\ncontent 4: value 124 ····\ncontent 5: value 155 ·····\ncontent 6: value 186 ······\ncontent 7: valeur é—中 217 ·······\ncontent 8: value 248 ········\ncontent 9: value 279 ·········\ncontent 10: value 310 ··········\ncontent 11: value 341 ···········\ncontent 12: value 372 ············\ncontent 13: value 403 ·············\ncontent 14: valeur é—中 434 ··············\ncontent 15: value 465 ···············\ncontent 16: value 496 ················\ncontent 17: value 527 ·················\ncontent 18: value 558 ··················\ncontent 19: value 589 ···················"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "m3",
+    "name": "write",
+    "text": "",
+    "error": false
+   },
+   {
+    "role": "tool",
+    "callId": "orphan",
+    "name": "read",
+    "text": "orphan 0: valeur é—中 0 \norphan 1: value 31 ·\norphan 2: value 62 ··\norphan 3: value 93 ···\norphan 4: value 124 ····\norphan 5: value 155 ·····\norphan 6: value 186 ······\norphan 7: valeur é—中 217 ·······\norphan 8: value 248 ········\norphan 9: value 279 ·········\norphan 10: value 310 ··········\norphan 11: value 341 ···········\norphan 12: value 372 ············\norphan 13: value 403 ·············\norphan 14: valeur é—中 434 ··············\norphan 15: value 465 ···············\norphan 16: value 496 ················\norphan 17: value 527 ·················\norphan 18: value 558 ··················\norphan 19: value 589 ···················\norphan 20: value 620 ····················\norphan 21: valeur é—中 651 ·····················\norphan 22: value 682 ······················\norphan 23: value 713 \norphan 24: value 744 ·\norphan 25: value 775 ··\norphan 26: value 806 ···\norphan 27: value 837 ····\norphan 28: valeur é—中 868 ·····\norphan 29: value 899 ······\norphan 30: value 930 ·······\norphan 31: value 961 ········\norphan 32: value 992 ·········\norphan 33: value 26 ··········\norphan 34: value 57 ···········\norphan 35: valeur é—中 88 ············\norphan 36: value 119 ·············\norphan 37: value 150 ··············\norphan 38: value 181 ···············\norphan 39: value 212 ················\norphan 40: value 243 ·················\norphan 41: value 274 ··················\norphan 42: valeur é—中 305 ···················\norphan 43: value 336 ····················\norphan 44: value 367 ·····················\norphan 45: value 398 ······················\norphan 46: value 429 \norphan 47: value 460 ·\norphan 48: value 491 ··\norphan 49: valeur é—中 522 ···",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "Paragraph one.\n\nParagraph two with data: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "calls": []
+   },
+   {
+    "role": "user",
+    "text": "Keep going",
+    "own": true
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "m4",
+      "name": "read",
+      "args": {
+       "path": "src/c.ts"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "m4",
+    "name": "read",
+    "text": "c.ts 0: valeur é—中 0 \nc.ts 1: value 31 ·\nc.ts 2: value 62 ··\nc.ts 3: value 93 ···\nc.ts 4: value 124 ····\nc.ts 5: value 155 ·····\nc.ts 6: value 186 ······\nc.ts 7: valeur é—中 217 ·······\nc.ts 8: value 248 ········\nc.ts 9: value 279 ·········\nc.ts 10: value 310 ··········\nc.ts 11: value 341 ···········\nc.ts 12: value 372 ············\nc.ts 13: value 403 ·············\nc.ts 14: valeur é—中 434 ··············\nc.ts 15: value 465 ···············\nc.ts 16: value 496 ················\nc.ts 17: value 527 ·················\nc.ts 18: value 558 ··················\nc.ts 19: value 589 ···················\nc.ts 20: value 620 ····················\nc.ts 21: valeur é—中 651 ·····················\nc.ts 22: value 682 ······················\nc.ts 23: value 713 \nc.ts 24: value 744 ·\nc.ts 25: value 775 ··\nc.ts 26: value 806 ···\nc.ts 27: value 837 ····\nc.ts 28: valeur é—中 868 ·····\nc.ts 29: value 899 ······\nc.ts 30: value 930 ·······\nc.ts 31: value 961 ········\nc.ts 32: value 992 ·········\nc.ts 33: value 26 ··········\nc.ts 34: value 57 ···········\nc.ts 35: valeur é—中 88 ············\nc.ts 36: value 119 ·············\nc.ts 37: value 150 ··············\nc.ts 38: value 181 ···············\nc.ts 39: value 212 ················\nc.ts 40: value 243 ·················\nc.ts 41: value 274 ··················\nc.ts 42: valeur é—中 305 ···················\nc.ts 43: value 336 ····················\nc.ts 44: value 367 ·····················\nc.ts 45: value 398 ······················\nc.ts 46: value 429 \nc.ts 47: value 460 ·\nc.ts 48: value 491 ··\nc.ts 49: valeur é—中 522 ···\nc.ts 50: value 553 ····\nc.ts 51: value 584 ·····\nc.ts 52: value 615 ······\nc.ts 53: value 646 ·······\nc.ts 54: value 677 ········\nc.ts 55: value 708 ·········\nc.ts 56: valeur é—中 739 ··········\nc.ts 57: value 770 ···········\nc.ts 58: value 801 ············\nc.ts 59: value 832 ·············\nc.ts 60: value 863 ··············\nc.ts 61: value 894 ···············\nc.ts 62: value 925 ················\nc.ts 63: valeur é—中 956 ·················\nc.ts 64: value 987 ··················\nc.ts 65: value 21 ···················\nc.ts 66: value 52 ····················\nc.ts 67: value 83 ·····················\nc.ts 68: value 114 ······················\nc.ts 69: value 145 \nc.ts 70: valeur é—中 176 ·\nc.ts 71: value 207 ··\nc.ts 72: value 238 ···\nc.ts 73: value 269 ····\nc.ts 74: value 300 ·····\nc.ts 75: value 331 ······\nc.ts 76: value 362 ·······\nc.ts 77: valeur é—中 393 ········\nc.ts 78: value 424 ·········\nc.ts 79: value 455 ··········",
+    "error": false,
+    "imageChars": 4500
+   },
+   {
+    "role": "assistant",
+    "text": "Done with c.ts.",
+    "calls": []
+   }
+  ],
+  "more": [
+   {
+    "role": "user",
+    "text": "Now the docs.",
+    "own": true
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "m5",
+      "name": "read",
+      "args": {
+       "path": "README.md"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "m5",
+    "name": "read",
+    "text": "readme 0: valeur é—中 0 \nreadme 1: value 31 ·\nreadme 2: value 62 ··\nreadme 3: value 93 ···\nreadme 4: value 124 ····\nreadme 5: value 155 ·····\nreadme 6: value 186 ······\nreadme 7: valeur é—中 217 ·······\nreadme 8: value 248 ········\nreadme 9: value 279 ·········\nreadme 10: value 310 ··········\nreadme 11: value 341 ···········\nreadme 12: value 372 ············\nreadme 13: value 403 ·············\nreadme 14: valeur é—中 434 ··············\nreadme 15: value 465 ···············\nreadme 16: value 496 ················\nreadme 17: value 527 ·················\nreadme 18: value 558 ··················\nreadme 19: value 589 ···················\nreadme 20: value 620 ····················\nreadme 21: valeur é—中 651 ·····················\nreadme 22: value 682 ······················\nreadme 23: value 713 \nreadme 24: value 744 ·\nreadme 25: value 775 ··\nreadme 26: value 806 ···\nreadme 27: value 837 ····\nreadme 28: valeur é—中 868 ·····\nreadme 29: value 899 ······\nreadme 30: value 930 ·······\nreadme 31: value 961 ········\nreadme 32: value 992 ·········\nreadme 33: value 26 ··········\nreadme 34: value 57 ···········\nreadme 35: valeur é—中 88 ············\nreadme 36: value 119 ·············\nreadme 37: value 150 ··············\nreadme 38: value 181 ···············\nreadme 39: value 212 ················\nreadme 40: value 243 ·················\nreadme 41: value 274 ··················\nreadme 42: valeur é—中 305 ···················\nreadme 43: value 336 ····················\nreadme 44: value 367 ·····················\nreadme 45: value 398 ······················\nreadme 46: value 429 \nreadme 47: value 460 ·\nreadme 48: value 491 ··\nreadme 49: valeur é—中 522 ···\nreadme 50: value 553 ····\nreadme 51: value 584 ·····\nreadme 52: value 615 ······\nreadme 53: value 646 ·······\nreadme 54: value 677 ········\nreadme 55: value 708 ·········\nreadme 56: valeur é—中 739 ··········\nreadme 57: value 770 ···········\nreadme 58: value 801 ············\nreadme 59: value 832 ·············\nreadme 60: value 863 ··············\nreadme 61: value 894 ···············\nreadme 62: value 925 ················\nreadme 63: valeur é—中 956 ·················\nreadme 64: value 987 ··················\nreadme 65: value 21 ···················\nreadme 66: value 52 ····················\nreadme 67: value 83 ·····················\nreadme 68: value 114 ······················\nreadme 69: value 145 \nreadme 70: valeur é—中 176 ·\nreadme 71: value 207 ··\nreadme 72: value 238 ···\nreadme 73: value 269 ····\nreadme 74: value 300 ·····\nreadme 75: value 331 ······\nreadme 76: value 362 ·······\nreadme 77: valeur é—中 393 ········\nreadme 78: value 424 ·········\nreadme 79: value 455 ··········\nreadme 80: value 486 ···········\nreadme 81: value 517 ············\nreadme 82: value 548 ·············\nreadme 83: value 579 ··············\nreadme 84: valeur é—中 610 ···············\nreadme 85: value 641 ················\nreadme 86: value 672 ·················\nreadme 87: value 703 ··················\nreadme 88: value 734 ···················\nreadme 89: value 765 ····················",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "README read.",
+    "calls": []
+   }
+  ],
+  "small": [
+   {
+    "role": "user",
+    "text": "List what is in each folder.",
+    "own": true
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s1",
+      "name": "ls",
+      "args": {
+       "path": "dir1"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s1",
+    "name": "ls",
+    "text": "a1.ts b1.ts c1.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s2",
+      "name": "glob",
+      "args": {
+       "path": "dir2"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s2",
+    "name": "ls",
+    "text": "a2.ts b2.ts c2.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s3",
+      "name": "ls",
+      "args": {
+       "path": "dir3"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s3",
+    "name": "ls",
+    "text": "a3.ts b3.ts c3.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s4",
+      "name": "glob",
+      "args": {
+       "path": "dir4"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s4",
+    "name": "ls",
+    "text": "a4.ts b4.ts c4.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s5",
+      "name": "ls",
+      "args": {
+       "path": "dir5"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s5",
+    "name": "ls",
+    "text": "a5.ts b5.ts c5.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "",
+    "calls": [
+     {
+      "id": "s6",
+      "name": "glob",
+      "args": {
+       "path": "dir6"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "callId": "s6",
+    "name": "ls",
+    "text": "a6.ts b6.ts c6.ts",
+    "error": false
+   },
+   {
+    "role": "assistant",
+    "text": "All listed.",
+    "calls": []
+   }
+  ]
+ },
+ "cases": [
+  {
+   "name": "basic",
+   "session": "basic",
+   "budget": 700,
+   "tailFrom": 5,
+   "archive": "sha256:b06be8344ba6e80657f6908f7edadd0fe489861adef1660f441bfd7697eaf69b:3876",
+   "compact": {
+    "head": "[user] Fix the failing test. Never edit src/generated.\n[assistant] \n[tool_use: read {\"path\": \"dead.ts\"}]\n[tool_result] DEAD 0: valeur é—中 0 \nDEAD 1: value 31 ·\nDEAD 2: value 62 ··\nDEAD 3: value 93 ···\nDEAD 4: value 124 ····\nDEAD 5: value 155 ·····\nDEAD 6: value 186 ······\nDEAD 7: valeur é—中 217 ·······\nDEAD 8: value 248 ········\nDEAD 9: value 279 ·········\nDEAD 10: value 310 ··········\nDEAD 11: value 341 ···········\n[… lines 1–60 omitted (1223 chars); archive L4–63 …]\n—中 522 ···\nDEAD 50: value 553 ····\nDEAD 51: value 584 ·····\nDEAD 52: value 615 ······\nDEAD 53: value 646 ·······\nDEAD 54: value 677 ········\nDEAD 55: value 708 ·········\nDEAD 56: valeur é—中 739 ··········\nDEAD 57: value 770 ···········\nDEAD 58: value 801 ············\nDEAD 59: value 832 ·············\n[assistant] That file is unrelated.\n[tool_use: read {\"path\": \"live.ts\"}]\n[tool_result] LIVE 0: valeur é—中 0 \nLIVE 1: value 31 ·\nLIVE 2: value 62 ··\nLIVE 3: value 93 ···\nLIVE 4: value 124 ····\nLIVE 5: value 155 ·····\nLIVE 6: value 186 ······\nLIVE 7: valeur é—中 217 ·······\nLIVE 8: value 248 ········\nLIVE 9: value 279 ·········\nLIVE 10: value 310 ··········\nLIVE 11: value 341 ···········\n[… lines 1–60 omitted (1223 chars); archive L67–126 …]\n—中 522 ···\nLIVE 50: value 553 ····\nLIVE 51: value 584 ·····\nLIVE 52: value 615 ······\nLIVE 53: value 646 ·······\nLIVE 54: value 677 ········\nLIVE 55: value 708 ·········\nLIVE 56: valeur é—中 739 ··········\nLIVE 57: value 770 ···········\nLIVE 58: value 801 ············\nLIVE 59: value 832 ·············",
+    "cut": {},
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 3876,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 2,
+     "whole": 0,
+     "excerpt": 2,
+     "cut": 0,
+     "gone": 0,
+     "shortened": 0,
+     "skeletonShare": 0.18461538461538463,
+     "overBudget": 0,
+     "meanNeeded": 0.6895
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t2.1"
+      ],
+      "state": "sha256:b06be8344ba6e80657f6908f7edadd0fe489861adef1660f441bfd7697eaf69b:3876",
+      "questions": "{\"t1.1\":{\"type\":\"choice\",\"instructions\":\"A coding agent's context is being compacted to save room. Its whole session is above, oldest first. Judge tool output t1: once the session continues, how much of it does the agent still need to have in front of it?\",\"criteria\":{\"needed\":\"Its exact text: it holds code, data, names, values or an error that the remaining work has to read, quote, change or check, and nothing later in the session repeats them.\",\"gist\":\"Only that it happened and roughly what it showed: its important facts are restated later in the session, by the agent or in a newer output.\",\"dead\":\"Nothing: a dead end, a duplicate, superseded by a newer output of the same thing, routine success output, or already fully used.\"}},\"t2.1\":{\"type\":\"choice\",\"instructions\":\"A coding agent's context is being compacted to save room. Its whole session is above, oldest first. Judge tool output t2: once the session continues, how much of it does the agent still need to have in front of it?\",\"criteria\":{\"needed\":\"Its exact text: it holds code, data, names, values or an error that the remaining work has to read, quote, change or check, and nothing later in the session repeats them.\",\"gist\":\"Only that it happened and roughly what it showed: its important facts are restated later in the session, by the agent or in a newer output.\",\"dead\":\"Nothing: a dead end, a duplicate, superseded by a newer output of the same thing, routine success output, or already fully used.\"}}}"
+     }
+    ]
+   },
+   "recall": {
+    "queries": [
+     "Which file has the bug?"
+    ],
+    "budget": 1000,
+    "text": "",
+    "picked": [],
+    "stats": {
+     "candidates": 0,
+     "held": 5,
+     "recalled": 0,
+     "recalledTokens": 0,
+     "drexUsd": 0,
+     "drexTokens": 0,
+     "drexRequests": 0
+    },
+    "requests": []
+   }
+  },
+  {
+   "name": "mixed, roomy",
+   "session": "mixed",
+   "budget": 5000,
+   "tailFrom": 12,
+   "archive": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+   "compact": {
+    "head": "sha256:fc49128f94d2cdd8855a302b32ae3fa2758629ac2411e03082da23002946a378:13978",
+    "cut": {},
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 14040,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 8,
+     "whole": 8,
+     "excerpt": 0,
+     "cut": 0,
+     "gone": 0,
+     "shortened": 0,
+     "skeletonShare": 0.08569496110923233,
+     "overBudget": 0,
+     "meanNeeded": 0.44699999999999995
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "c3",
+       "t4.1",
+       "t5.1"
+      ],
+      "state": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+      "questions": "sha256:05dc8b20cb622ca03f13c7725de25f3c9a9d286f467be712a4430f41231307d6:6018"
+     }
+    ]
+   }
+  },
+  {
+   "name": "mixed, tight",
+   "session": "mixed",
+   "budget": 900,
+   "tailFrom": 12,
+   "archive": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+   "compact": {
+    "head": "sha256:550653eb1f88a5866ba3f276d1ecd8b07ee5c5584f524d4c58bddec849d14088:2363",
+    "cut": {
+     "t1.2": [
+      0.07,
+      0.128
+     ],
+     "t2.1": [
+      0.674,
+      0.884
+     ],
+     "t2.2": [
+      0.613,
+      0.691
+     ],
+     "t2.3": [
+      0.032,
+      0.326
+     ],
+     "t4.1": [
+      0.26,
+      0.882
+     ],
+     "t5.1": [
+      0.349,
+      0.291
+     ]
+    },
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 14040,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 8,
+     "whole": 1,
+     "excerpt": 1,
+     "cut": 6,
+     "gone": 0,
+     "shortened": 0,
+     "skeletonShare": 0.5098591549295775,
+     "overBudget": 0,
+     "meanNeeded": 0.44699999999999995
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "c3",
+       "t4.1",
+       "t5.1"
+      ],
+      "state": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+      "questions": "sha256:05dc8b20cb622ca03f13c7725de25f3c9a9d286f467be712a4430f41231307d6:6018"
+     }
+    ]
+   }
+  },
+  {
+   "name": "mixed, tighter than its user text",
+   "session": "mixed",
+   "budget": 300,
+   "tailFrom": 12,
+   "archive": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+   "compact": {
+    "head": "[user] Réparer le test — never touch 中文/gen.ts\n[user] [note] CI is red on main\n[assistant] Looking.\n[… 3 tool calls omitted (bash, read, write); archive L4–207 …]\n[tool_result] [… lines 1–50 omitted (1633 chars); archive L209–258 …]\n[assistant] Paragraph one.\n\nParagraph two with data: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n[user] Keep going\n[… 1 tool call omitted (read); archive L263–344 …]",
+    "cut": {
+     "t1.1": [
+      0.705,
+      0.895
+     ],
+     "t1.2": [
+      0.07,
+      0.128
+     ],
+     "t2.1": [
+      0.674,
+      0.884
+     ],
+     "t2.2": [
+      0.613,
+      0.691
+     ],
+     "t2.3": [
+      0.032,
+      0.326
+     ],
+     "c3": [
+      0.873,
+      0.127
+     ],
+     "t4.1": [
+      0.26,
+      0.882
+     ],
+     "t5.1": [
+      0.349,
+      0.291
+     ]
+    },
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 14040,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 8,
+     "whole": 0,
+     "excerpt": 0,
+     "cut": 8,
+     "gone": 4,
+     "shortened": 0,
+     "skeletonShare": 1.8496350364963503,
+     "overBudget": 0,
+     "meanNeeded": 0.44699999999999995
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "c3",
+       "t4.1",
+       "t5.1"
+      ],
+      "state": "sha256:2b7c29589ec3c7da7ef426d3ad092fd3b8b6b8a540c00e5df75aeca77eec1836:14040",
+      "questions": "sha256:05dc8b20cb622ca03f13c7725de25f3c9a9d286f467be712a4430f41231307d6:6018"
+     }
+    ]
+   }
+  },
+  {
+   "name": "small calls, the oldest go first",
+   "session": "small",
+   "budget": 200,
+   "tailFrom": 9,
+   "archive": "[user u1] List what is in each folder.\n[call t1] ls {\"path\": \"dir1\"}\n[output t1]\na1.ts b1.ts c1.ts\n[call t2] glob {\"path\": \"dir2\"}\n[output t2]\na2.ts b2.ts c2.ts\n[call t3] ls {\"path\": \"dir3\"}\n[output t3]\na3.ts b3.ts c3.ts\n[call t4] glob {\"path\": \"dir4\"}\n[output t4]\na4.ts b4.ts c4.ts\n[call t5] ls {\"path\": \"dir5\"}\n[output t5]\na5.ts b5.ts c5.ts\n[call t6] glob {\"path\": \"dir6\"}\n[output t6]\na6.ts b6.ts c6.ts\n[assistant a1] All listed.",
+   "compact": {
+    "head": "[user] List what is in each folder.\n[… 3 tool calls omitted (ls ×2, glob); archive L2–10 …]\n[assistant] \n[tool_use: glob {\"path\": \"dir4\"}]\n[tool_result] a4.ts b4.ts c4.ts",
+    "cut": {},
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 0,
+     "drexRequests": 0,
+     "chunkChars": 2000,
+     "units": 0,
+     "whole": 0,
+     "excerpt": 0,
+     "cut": 0,
+     "gone": 3,
+     "shortened": 0,
+     "skeletonShare": 1.3688311688311687,
+     "overBudget": 0,
+     "meanNeeded": 0
+    },
+    "requests": []
+   }
+  },
+  {
+   "name": "mixed, compacted again with what the first cut",
+   "session": "later",
+   "budget": 900,
+   "prior": {
+    "t1.2": [
+     0.07,
+     0.128
+    ],
+    "t2.1": [
+     0.674,
+     0.884
+    ],
+    "t2.2": [
+     0.613,
+     0.691
+    ],
+    "t2.3": [
+     0.032,
+     0.326
+    ],
+    "t4.1": [
+     0.26,
+     0.882
+    ],
+    "t5.1": [
+     0.349,
+     0.291
+    ]
+   },
+   "tailFrom": 16,
+   "archive": "sha256:29eabd4deb8b5a0c805b54da61401d443e1cd684545600cd15d9eda863adc3c0:17134",
+   "compact": {
+    "head": "[user] Réparer le test — never touch 中文/gen.ts\n[user] [note] CI is red on main\n[assistant] Looking.\n[tool_use: bash {\"command\": \"npm test\", \"timeout\": 120, \"env\": {\"CI\": true}, \"note\": \"é—中\", \"list\": [1, 2.5, null]}]\n[tool_use: read {\"path\": \"src/a.ts\"}]\n[tool_result] [… lines 1–120 omitted (3760 chars); archive L8–128 …]\n[tool_result] [… lines 1–71 omitted (4645 chars); archive L131–204 …]\n[assistant] \n[tool_use: write {\"path\": \"src/b.ts\", \"content\": \"content 0: valeur é—中 0 \\ncontent 1: value 31 ·\\ncontent 2: value 62 ··\\ncontent 3: value 93 ···\\ncontent 4: value 124 ····\\ncontent 5: value 155 ·····\\ncontent 6: value 186 ······\\ncontent 7: valeur é—中 217 ·······\\ncontent 8: value 248 ········\\ncontent 9: value 279 ·········\\ncontent 10: value 310 ··········\\ncontent 11: value 341 ···········\\ncontent 12: value 372 ············\\ncontent 13: value 403 ·············\\ncontent 14: valeur é—中 434 ··············\\ncontent 15: value 465 ···············\\ncontent 16: value 496 ················\\ncontent 17: value 527 ·················\\ncontent 18: value 558 ··················\\ncontent 19: value 589 ···················\"}]\n[tool_result] \n[tool_result] [… lines 1–50 omitted (1633 chars); archive L209–258 …]\n[assistant] Paragraph one.\n\nParagraph two with data: zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n[user] Keep going\n[assistant] \n[tool_use: read {\"path\": \"src/c.ts\"}]\n[tool_result] [… lines 1–80 omitted (2452 chars); archive L265–344 …]\n[assistant] Done with c.ts.\n[user] Now the docs.\n[assistant] \n[tool_use: read {\"path\": \"README.md\"}]\n[tool_result] [… lines 1–90 omitted (2992 chars); archive L349–438 …]",
+    "cut": {
+     "t1.1": [
+      0.705,
+      0.895
+     ],
+     "t1.2": [
+      0.07,
+      0.128
+     ],
+     "t2.1": [
+      0.674,
+      0.884
+     ],
+     "t2.2": [
+      0.613,
+      0.691
+     ],
+     "t2.3": [
+      0.032,
+      0.326
+     ],
+     "t4.1": [
+      0.26,
+      0.882
+     ],
+     "t5.1": [
+      0.349,
+      0.291
+     ],
+     "t6.1": [
+      0.662,
+      0.328
+     ]
+    },
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 6951,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 9,
+     "whole": 1,
+     "excerpt": 0,
+     "cut": 8,
+     "gone": 0,
+     "shortened": 0,
+     "skeletonShare": 0.5774647887323944,
+     "overBudget": 0,
+     "meanNeeded": 0.47088888888888886
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "c3",
+       "t6.1"
+      ],
+      "state": "sha256:063dcff870d829fdda70d4c201bf8ef0ae53095b09581df61c14cd08c5803cc8:6951",
+      "questions": "sha256:117023b5f7b5fdf0db7a3ac6e98108d6ef46593a0e94fd5044772d17a8df5582:2271"
+     }
+    ]
+   },
+   "recall": {
+    "queries": [
+     "What failed in npm test?",
+     "What is on line 12 of src/c.ts?",
+     "What does the README say?"
+    ],
+    "budget": 3000,
+    "text": "sha256:e70db22b9d22835d984f0e6549c8705b4da3bfbfaf2e84d9056bc78af325d8a4:8497",
+    "picked": [
+     {
+      "id": "t1.1",
+      "query": 1,
+      "score": 0.415,
+      "archive": [
+       8,
+       71
+      ]
+     },
+     {
+      "id": "t1.2",
+      "query": 1,
+      "score": 0.412,
+      "archive": [
+       73,
+       128
+      ]
+     },
+     {
+      "id": "t2.3",
+      "query": 2,
+      "score": 0.993,
+      "archive": [
+       164,
+       204
+      ]
+     },
+     {
+      "id": "t5.1",
+      "query": 0,
+      "score": 0.934,
+      "archive": [
+       265,
+       344
+      ]
+     }
+    ],
+    "stats": {
+     "candidates": 8,
+     "held": 10,
+     "recalled": 4,
+     "recalledTokens": 2832.3333333333335,
+     "drexUsd": 0,
+     "drexTokens": 17291,
+     "drexRequests": 1
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "t4.1",
+       "t5.1",
+       "t6.1"
+      ],
+      "state": "sha256:56620964d73d74b00217fe23a38d26818c19f13d3ccfd627346ad14ca71aa326:17291",
+      "questions": "sha256:4fba40379c0317a1aa9b97307d8ed5a0a779badaf1e86178d86f557491e700dc:5850"
+     }
+    ]
+   }
+  },
+  {
+   "name": "over one request",
+   "session": "big",
+   "budget": 63000,
+   "tailFrom": 69,
+   "archive": "sha256:8ecfdbc62d8b6cc9b72be5f4c815c8b41927867ee23c75c72a2f97a78a75133b:788352",
+   "compact": {
+    "head": "sha256:a9f7d8c9b0c1193e86b4356b0a776df8de3a7a45bf5ad328b30b463b1f684316:143675",
+    "cut": {
+     "t1.1": [
+      0.705,
+      0.895
+     ],
+     "t1.2": [
+      0.07,
+      0.128
+     ],
+     "t1.3": [
+      0.243,
+      0.237
+     ],
+     "t1.4": [
+      0.76,
+      0.118
+     ],
+     "t1.5": [
+      0.677,
+      0.139
+     ],
+     "t1.6": [
+      0.034,
+      0.412
+     ],
+     "t1.7": [
+      0.423,
+      0.849
+     ],
+     "t1.8": [
+      0.444,
+      0.338
+     ],
+     "t1.9": [
+      0.153,
+      0.015
+     ],
+     "t1.10": [
+      0.339,
+      0.965
+     ],
+     "t1.11": [
+      0.142,
+      0.016
+     ],
+     "t2.1": [
+      0.674,
+      0.884
+     ],
+     "t2.2": [
+      0.613,
+      0.691
+     ],
+     "t2.3": [
+      0.032,
+      0.326
+     ],
+     "t2.4": [
+      0.483,
+      0.149
+     ],
+     "t2.5": [
+      0.054,
+      0.016
+     ],
+     "t2.6": [
+      0.681,
+      0.103
+     ],
+     "t2.7": [
+      0.06,
+      0.474
+     ],
+     "t2.9": [
+      0.786,
+      0.876
+     ],
+     "t2.10": [
+      0.222,
+      0.736
+     ],
+     "t3.1": [
+      0.267,
+      0.245
+     ],
+     "t3.2": [
+      0.276,
+      0.538
+     ],
+     "t3.3": [
+      0.201,
+      0.087
+     ],
+     "t3.4": [
+      0.714,
+      0.924
+     ],
+     "t3.6": [
+      0.592,
+      0.374
+     ],
+     "t3.7": [
+      0.637,
+      0.603
+     ],
+     "t3.8": [
+      0.518,
+      0.68
+     ],
+     "t3.9": [
+      0.803,
+      0.469
+     ],
+     "t3.10": [
+      0.497,
+      0.231
+     ],
+     "t3.11": [
+      0.196,
+      0.73
+     ],
+     "t4.1": [
+      0.26,
+      0.882
+     ],
+     "t4.2": [
+      0.019,
+      0.173
+     ],
+     "t4.3": [
+      0.67,
+      0.4
+     ],
+     "t4.4": [
+      0.109,
+      0.027
+     ],
+     "t4.5": [
+      0.672,
+      0.038
+     ],
+     "t4.6": [
+      0.751,
+      0.601
+     ],
+     "t4.7": [
+      0.69,
+      0.596
+     ],
+     "t4.8": [
+      0.025,
+      0.111
+     ],
+     "t4.9": [
+      0.42,
+      0.058
+     ],
+     "t4.11": [
+      0.265,
+      0.135
+     ],
+     "t5.1": [
+      0.349,
+      0.291
+     ],
+     "t5.2": [
+      0.554,
+      0.436
+     ],
+     "t5.3": [
+      0.615,
+      0.313
+     ],
+     "t5.4": [
+      0.796,
+      0.418
+     ],
+     "t5.5": [
+      0.209,
+      0.095
+     ],
+     "t5.6": [
+      0.702,
+      0.664
+     ],
+     "t5.9": [
+      0.733,
+      0.219
+     ],
+     "t5.10": [
+      0.407,
+      0.161
+     ],
+     "t6.1": [
+      0.662,
+      0.328
+     ],
+     "t6.2": [
+      0.081,
+      0.295
+     ],
+     "t6.3": [
+      0.332,
+      0.962
+     ],
+     "t6.4": [
+      0.207,
+      0.081
+     ],
+     "t6.5": [
+      0.73,
+      0.18
+     ],
+     "t6.6": [
+      0.181,
+      0.179
+     ],
+     "t6.7": [
+      0.304,
+      0.518
+     ],
+     "t6.8": [
+      0.491,
+      0.517
+     ],
+     "t6.9": [
+      0.302,
+      0.72
+     ],
+     "t6.10": [
+      0.266,
+      0.42
+     ],
+     "t6.11": [
+      0.623,
+      0.297
+     ],
+     "t7.1": [
+      0.335,
+      0.993
+     ],
+     "t7.3": [
+      0.485,
+      0.923
+     ],
+     "t7.4": [
+      0.222,
+      0.248
+     ],
+     "t7.5": [
+      0.651,
+      0.381
+     ],
+     "t7.6": [
+      0.228,
+      0.706
+     ],
+     "t7.7": [
+      0.553,
+      0.335
+     ],
+     "t7.9": [
+      0.095,
+      0.337
+     ],
+     "t7.10": [
+      0.645,
+      0.291
+     ],
+     "t7.11": [
+      0.744,
+      0.654
+     ],
+     "t8.1": [
+      0.488,
+      0.838
+     ],
+     "t8.2": [
+      0.167,
+      0.793
+     ],
+     "t8.3": [
+      0.154,
+      0.86
+     ],
+     "t8.4": [
+      0.633,
+      0.479
+     ],
+     "t8.5": [
+      0.588,
+      0.538
+     ],
+     "t8.6": [
+      0.659,
+      0.637
+     ],
+     "t8.7": [
+      0.47,
+      0.84
+     ],
+     "t8.8": [
+      0.349,
+      0.299
+     ],
+     "t8.9": [
+      0.472,
+      0.638
+     ],
+     "t8.11": [
+      0.133,
+      0.907
+     ],
+     "t9.1": [
+      0.249,
+      0.111
+     ],
+     "t9.4": [
+      0.08,
+      0.694
+     ],
+     "t9.6": [
+      0.418,
+      0.876
+     ],
+     "t9.7": [
+      0.527,
+      0.049
+     ],
+     "t9.9": [
+      0.377,
+      0.687
+     ],
+     "t9.10": [
+      0.539,
+      0.365
+     ],
+     "t9.11": [
+      0.598,
+      0.24
+     ],
+     "t10.1": [
+      0.213,
+      0.947
+     ],
+     "t10.2": [
+      0.058,
+      0.948
+     ],
+     "t10.3": [
+      0.535,
+      0.849
+     ],
+     "t10.4": [
+      0.66,
+      0.73
+     ],
+     "t10.5": [
+      0.409,
+      0.359
+     ],
+     "t10.7": [
+      0.371,
+      0.589
+     ],
+     "t10.8": [
+      0.648,
+      0.486
+     ],
+     "t10.10": [
+      0.183,
+      0.745
+     ],
+     "t10.11": [
+      0.042,
+      0.516
+     ],
+     "t10.12": [
+      0.029,
+      0.123
+     ],
+     "t11.1": [
+      0.716,
+      0.282
+     ],
+     "t11.2": [
+      0.803,
+      0.629
+     ],
+     "t11.3": [
+      0.75,
+      0.136
+     ],
+     "t11.4": [
+      0.773,
+      0.171
+     ],
+     "t11.5": [
+      0.4,
+      0.678
+     ],
+     "t11.6": [
+      0.247,
+      0.865
+     ],
+     "t11.7": [
+      0.658,
+      0.988
+     ],
+     "t11.8": [
+      0.433,
+      0.543
+     ],
+     "t11.9": [
+      0.516,
+      0.498
+     ],
+     "t11.10": [
+      0.044,
+      0.266
+     ],
+     "t11.11": [
+      0.217,
+      0.743
+     ],
+     "t11.12": [
+      0.094,
+      0.512
+     ],
+     "t12.1": [
+      0.087,
+      0.681
+     ],
+     "t12.2": [
+      0.216,
+      0.022
+     ],
+     "t12.4": [
+      0.174,
+      0.032
+     ],
+     "t12.5": [
+      0.411,
+      0.157
+     ],
+     "t12.7": [
+      0.681,
+      0.463
+     ],
+     "t12.8": [
+      0.562,
+      0.564
+     ],
+     "t12.10": [
+      0.461,
+      0.379
+     ],
+     "t12.11": [
+      0.584,
+      0.718
+     ],
+     "t12.12": [
+      0.487,
+      0.985
+     ],
+     "t13.1": [
+      0.142,
+      0.472
+     ],
+     "t13.3": [
+      0.732,
+      0.25
+     ],
+     "t13.4": [
+      0.223,
+      0.673
+     ],
+     "t13.6": [
+      0.581,
+      0.099
+     ],
+     "t13.8": [
+      0.267,
+      0.829
+     ],
+     "t13.9": [
+      0.03,
+      0.04
+     ],
+     "t13.10": [
+      0.37,
+      0.108
+     ],
+     "t13.12": [
+      0.776,
+      0.15
+     ],
+     "t14.1": [
+      0.417,
+      0.999
+     ],
+     "t14.2": [
+      0.526,
+      0.36
+     ],
+     "t14.3": [
+      0.483,
+      0.861
+     ],
+     "t14.6": [
+      0.226,
+      0.54
+     ],
+     "t14.7": [
+      0.367,
+      0.769
+     ],
+     "t14.8": [
+      0.524,
+      0.61
+     ],
+     "t14.9": [
+      0.449,
+      0.407
+     ],
+     "t14.10": [
+      0.299,
+      0.245
+     ],
+     "t14.11": [
+      0.422,
+      0.6
+     ],
+     "t15.1": [
+      0.048,
+      0.598
+     ],
+     "t15.2": [
+      0.191,
+      0.785
+     ],
+     "t15.3": [
+      0.602,
+      0.908
+     ],
+     "t15.4": [
+      0.665,
+      0.999
+     ],
+     "t15.5": [
+      0.364,
+      0.202
+     ],
+     "t15.6": [
+      0.747,
+      0.549
+     ],
+     "t15.7": [
+      0.694,
+      0.056
+     ],
+     "t15.8": [
+      0.453,
+      0.979
+     ],
+     "t15.10": [
+      0.08,
+      0.774
+     ],
+     "t15.12": [
+      0.65,
+      0.772
+     ],
+     "t16.1": [
+      0.027,
+      0.901
+     ],
+     "t16.2": [
+      0.356,
+      0.498
+     ],
+     "t16.4": [
+      0.21,
+      0.628
+     ],
+     "t16.5": [
+      0.711,
+      0.977
+     ],
+     "t16.6": [
+      0.016,
+      0.078
+     ],
+     "t16.7": [
+      0.269,
+      0.291
+     ],
+     "t16.10": [
+      0.793,
+      0.975
+     ],
+     "t16.11": [
+      0.084,
+      0.298
+     ],
+     "t16.12": [
+      0.523,
+      0.669
+     ],
+     "t17.1": [
+      0.706,
+      0.932
+     ],
+     "t17.2": [
+      0.245,
+      0.915
+     ],
+     "t17.3": [
+      0.064,
+      0.374
+     ],
+     "t17.4": [
+      0.579,
+      0.805
+     ],
+     "t17.5": [
+      0.574,
+      0.584
+     ],
+     "t17.6": [
+      0.697,
+      0.519
+     ],
+     "t17.7": [
+      0.228,
+      0.042
+     ],
+     "t17.8": [
+      0.631,
+      0.193
+     ],
+     "t17.9": [
+      0.69,
+      0.444
+     ],
+     "t17.10": [
+      0.494,
+      0.936
+     ],
+     "t17.11": [
+      0.499,
+      0.157
+     ],
+     "t17.12": [
+      0.148,
+      0.69
+     ],
+     "t18.1": [
+      0.405,
+      0.443
+     ],
+     "t18.3": [
+      0.239,
+      0.209
+     ],
+     "t18.4": [
+      0.508,
+      0.73
+     ],
+     "t18.5": [
+      0.017,
+      0.175
+     ],
+     "t18.6": [
+      0.022,
+      0.984
+     ],
+     "t18.7": [
+      0.099,
+      0.221
+     ],
+     "t18.8": [
+      0.72,
+      0.886
+     ],
+     "t18.9": [
+      0.605,
+      0.027
+     ],
+     "t18.11": [
+      0.13,
+      0.78
+     ],
+     "t18.12": [
+      0.677,
+      0.739
+     ],
+     "t19.2": [
+      0.179,
+      0.437
+     ],
+     "t19.3": [
+      0.006,
+      0.328
+     ],
+     "t19.4": [
+      0.613,
+      0.635
+     ],
+     "t19.5": [
+      0.696,
+      0.318
+     ],
+     "t19.6": [
+      0.359,
+      0.049
+     ],
+     "t19.7": [
+      0.266,
+      0.612
+     ],
+     "t19.8": [
+      0.089,
+      0.215
+     ],
+     "t19.9": [
+      0.676,
+      0.538
+     ],
+     "t19.10": [
+      0.236,
+      0.098
+     ],
+     "t19.11": [
+      0.545,
+      0.151
+     ],
+     "t19.12": [
+      0.078,
+      0.712
+     ],
+     "t20.1": [
+      0.76,
+      0.654
+     ],
+     "t20.2": [
+      0.631,
+      0.313
+     ],
+     "t20.3": [
+      0.57,
+      0.14
+     ],
+     "t20.4": [
+      0.225,
+      0.095
+     ],
+     "t20.7": [
+      0.718,
+      0.664
+     ],
+     "t20.8": [
+      0.749,
+      0.219
+     ],
+     "t20.10": [
+      0.576,
+      0.07
+     ],
+     "t20.11": [
+      0.621,
+      0.595
+     ],
+     "t20.12": [
+      0.698,
+      0.916
+     ],
+     "t21.1": [
+      0.673,
+      0.415
+     ],
+     "t21.2": [
+      0.206,
+      0.976
+     ],
+     "t21.3": [
+      0.739,
+      0.765
+     ],
+     "t21.4": [
+      0.728,
+      0.942
+     ],
+     "t21.7": [
+      0.423,
+      0.841
+     ],
+     "t21.8": [
+      0.204,
+      0.186
+     ],
+     "t21.10": [
+      0.539,
+      0.957
+     ],
+     "t21.11": [
+      0.582,
+      0.16
+     ],
+     "t21.12": [
+      0.473,
+      0.799
+     ],
+     "t22.1": [
+      0.002,
+      0.988
+     ],
+     "t22.2": [
+      0.685,
+      0.819
+     ],
+     "t22.3": [
+      0.408,
+      0.326
+     ],
+     "t22.4": [
+      0.171,
+      0.253
+     ],
+     "t22.5": [
+      0.59,
+      0.76
+     ],
+     "t22.6": [
+      0.305,
+      0.575
+     ],
+     "t22.7": [
+      0.38,
+      0.778
+     ],
+     "t22.8": [
+      0.223,
+      0.233
+     ],
+     "t22.9": [
+      0.082,
+      0.004
+     ],
+     "t22.11": [
+      0.355,
+      0.037
+     ],
+     "t22.12": [
+      0.644,
+      0.178
+     ],
+     "t23.1": [
+      0.451,
+      0.533
+     ],
+     "t23.2": [
+      0.636,
+      0.354
+     ],
+     "t23.4": [
+      0.37,
+      0.212
+     ],
+     "t23.5": [
+      0.039,
+      0.441
+     ],
+     "t23.6": [
+      0.464,
+      0.854
+     ],
+     "t23.7": [
+      0.629,
+      0.915
+     ],
+     "t23.11": [
+      0.172,
+      0.706
+     ],
+     "t23.12": [
+      0.179,
+      0.565
+     ],
+     "t24.2": [
+      0.035,
+      0.213
+     ],
+     "t24.3": [
+      0.03,
+      0.992
+     ],
+     "t24.4": [
+      0.701,
+      0.323
+     ],
+     "t24.5": [
+      0.52,
+      0.782
+     ],
+     "t24.6": [
+      0.647,
+      0.809
+     ],
+     "t24.7": [
+      0.162,
+      0.34
+     ],
+     "t24.8": [
+      0.537,
+      0.799
+     ],
+     "t24.9": [
+      0.404,
+      0.826
+     ],
+     "t24.10": [
+      0.22,
+      0.85
+     ],
+     "t24.12": [
+      0.134,
+      0.832
+     ],
+     "t25.1": [
+      0.797,
+      0.579
+     ],
+     "t25.2": [
+      0.378,
+      0.148
+     ],
+     "t25.3": [
+      0.439,
+      0.153
+     ],
+     "t25.5": [
+      0.033,
+      0.383
+     ],
+     "t25.6": [
+      0.358,
+      0.952
+     ],
+     "t25.7": [
+      0.707,
+      0.725
+     ],
+     "t25.8": [
+      0.472,
+      0.486
+     ],
+     "t25.9": [
+      0.021,
+      0.699
+     ],
+     "t25.10": [
+      0.175,
+      0.593
+     ],
+     "t25.11": [
+      0.082,
+      0.156
+     ],
+     "t25.12": [
+      0.429,
+      0.179
+     ],
+     "t26.1": [
+      0.294,
+      0.032
+     ],
+     "t26.3": [
+      0.3,
+      0.786
+     ],
+     "t26.4": [
+      0.407,
+      0.073
+     ],
+     "t26.8": [
+      0.787,
+      0.045
+     ],
+     "t26.9": [
+      0.294,
+      0.096
+     ],
+     "t26.10": [
+      0.514,
+      0.364
+     ],
+     "t26.11": [
+      0.575,
+      0.369
+     ],
+     "t26.12": [
+      0.496,
+      0.806
+     ],
+     "t27.1": [
+      0.311,
+      0.681
+     ],
+     "t27.2": [
+      0.264,
+      0.726
+     ],
+     "t27.3": [
+      0.541,
+      0.515
+     ],
+     "t27.4": [
+      0.446,
+      0.456
+     ],
+     "t27.5": [
+      0.027,
+      0.949
+     ],
+     "t27.6": [
+      0.236,
+      0.474
+     ],
+     "t27.7": [
+      0.161,
+      0.271
+     ],
+     "t27.8": [
+      0.642,
+      0.7
+     ],
+     "t27.9": [
+      0.783,
+      0.633
+     ],
+     "t27.10": [
+      0.069,
+      0.859
+     ],
+     "t27.11": [
+      0.336,
+      0.87
+     ],
+     "t27.12": [
+      0.415,
+      0.433
+     ],
+     "t28.1": [
+      0.088,
+      0.39
+     ],
+     "t28.2": [
+      0.335,
+      0.241
+     ],
+     "t28.3": [
+      0.194,
+      0.012
+     ],
+     "t28.4": [
+      0.473,
+      0.023
+     ],
+     "t28.5": [
+      0.308,
+      0.362
+     ],
+     "t28.7": [
+      0.462,
+      0.216
+     ],
+     "t28.8": [
+      0.021,
+      0.827
+     ],
+     "t28.9": [
+      0.144,
+      0.462
+     ],
+     "t28.10": [
+      0.528,
+      0.91
+     ],
+     "t28.11": [
+      0.413,
+      0.051
+     ],
+     "t29.1": [
+      0.137,
+      0.871
+     ],
+     "t29.4": [
+      0.672,
+      0.43
+     ],
+     "t29.5": [
+      0.573,
+      0.771
+     ],
+     "t29.6": [
+      0.482,
+      0.916
+     ],
+     "t29.7": [
+      0.543,
+      0.089
+     ],
+     "t29.8": [
+      0.18,
+      0.306
+     ],
+     "t29.10": [
+      0.283,
+      0.581
+     ],
+     "t29.11": [
+      0.23,
+      0.808
+     ],
+     "t29.12": [
+      0.609,
+      0.239
+     ],
+     "t30.1": [
+      0.251,
+      0.445
+     ],
+     "t30.3": [
+      0.713,
+      0.103
+     ],
+     "t30.4": [
+      0.338,
+      0.62
+     ],
+     "t30.5": [
+      0.431,
+      0.057
+     ],
+     "t30.6": [
+      0.768,
+      0.326
+     ],
+     "t30.7": [
+      0.685,
+      0.643
+     ],
+     "t30.8": [
+      0.654,
+      0.088
+     ],
+     "t30.10": [
+      0.153,
+      0.727
+     ],
+     "t31.1": [
+      0.642,
+      0.724
+     ],
+     "t31.2": [
+      0.061,
+      0.155
+     ],
+     "t31.3": [
+      0.624,
+      0.166
+     ],
+     "t31.4": [
+      0.675,
+      0.301
+     ],
+     "t31.5": [
+      0.622,
+      0.528
+     ],
+     "t31.6": [
+      0.297,
+      0.959
+     ],
+     "t31.7": [
+      0.212,
+      0.01
+     ],
+     "t31.8": [
+      0.727,
+      0.961
+     ],
+     "t31.9": [
+      0.226,
+      0.612
+     ],
+     "t31.10": [
+      0.366,
+      0.32
+     ],
+     "t31.11": [
+      0.419,
+      0.093
+     ],
+     "t32.1": [
+      0.241,
+      0.327
+     ],
+     "t32.2": [
+      0.23,
+      0.52
+     ],
+     "t32.3": [
+      0.723,
+      0.469
+     ],
+     "t32.7": [
+      0.103,
+      0.545
+     ],
+     "t32.8": [
+      0.236,
+      0.914
+     ],
+     "t32.10": [
+      0.763,
+      0.349
+     ],
+     "t32.11": [
+      0.526,
+      0.56
+     ],
+     "t32.12": [
+      0.697,
+      0.999
+     ],
+     "t33.1": [
+      0.584,
+      0.382
+     ],
+     "t33.2": [
+      0.631,
+      0.337
+     ],
+     "t33.3": [
+      0.474,
+      0.34
+     ],
+     "t33.4": [
+      0.481,
+      0.927
+     ],
+     "t33.6": [
+      0.347,
+      0.605
+     ],
+     "t33.7": [
+      0.766,
+      0.112
+     ],
+     "t33.10": [
+      0.48,
+      0.414
+     ],
+     "t33.12": [
+      0.218,
+      0.268
+     ],
+     "t34.1": [
+      0.479,
+      0.177
+     ],
+     "t34.2": [
+      0.032,
+      0.822
+     ],
+     "t34.4": [
+      0.774,
+      0.632
+     ],
+     "t34.7": [
+      0.201,
+      0.239
+     ],
+     "t34.8": [
+      0.122,
+      0.892
+     ],
+     "t34.9": [
+      0.551,
+      0.145
+     ],
+     "t34.10": [
+      0.589,
+      0.499
+     ],
+     "t34.11": [
+      0.216,
+      0.006
+     ],
+     "t34.12": [
+      0.359,
+      0.193
+     ]
+    },
+    "stats": {
+     "drexUsd": 0,
+     "drexTokens": 219888,
+     "drexRequests": 1,
+     "chunkChars": 2000,
+     "units": 399,
+     "whole": 73,
+     "excerpt": 0,
+     "cut": 326,
+     "gone": 0,
+     "shortened": 0,
+     "skeletonShare": 0.25603199406732524,
+     "overBudget": 0,
+     "meanNeeded": 0.4999924812030073
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t1.3",
+       "t1.4",
+       "t1.5",
+       "t1.6",
+       "t1.7",
+       "t1.8",
+       "t1.9",
+       "t1.10",
+       "t1.11",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "t2.4",
+       "t2.5",
+       "t2.6",
+       "t2.7",
+       "t2.8",
+       "t2.9",
+       "t2.10",
+       "t2.11",
+       "t3.1",
+       "t3.2",
+       "t3.3",
+       "t3.4",
+       "t3.5",
+       "t3.6",
+       "t3.7",
+       "t3.8",
+       "t3.9",
+       "t3.10",
+       "t3.11",
+       "t4.1",
+       "t4.2",
+       "t4.3",
+       "t4.4",
+       "t4.5",
+       "t4.6",
+       "t4.7",
+       "t4.8",
+       "t4.9",
+       "t4.10",
+       "t4.11",
+       "t5.1",
+       "t5.2",
+       "t5.3",
+       "t5.4",
+       "t5.5",
+       "t5.6",
+       "t5.7",
+       "t5.8",
+       "t5.9",
+       "t5.10",
+       "t5.11",
+       "t6.1",
+       "t6.2",
+       "t6.3",
+       "t6.4",
+       "t6.5",
+       "t6.6",
+       "t6.7",
+       "t6.8",
+       "t6.9",
+       "t6.10",
+       "t6.11",
+       "t7.1",
+       "t7.2",
+       "t7.3",
+       "t7.4",
+       "t7.5",
+       "t7.6",
+       "t7.7",
+       "t7.8",
+       "t7.9",
+       "t7.10",
+       "t7.11",
+       "t8.1",
+       "t8.2",
+       "t8.3",
+       "t8.4",
+       "t8.5",
+       "t8.6",
+       "t8.7",
+       "t8.8",
+       "t8.9",
+       "t8.10",
+       "t8.11",
+       "t9.1",
+       "t9.2",
+       "t9.3",
+       "t9.4",
+       "t9.5",
+       "t9.6",
+       "t9.7",
+       "t9.8",
+       "t9.9",
+       "t9.10",
+       "t9.11",
+       "t10.1",
+       "t10.2",
+       "t10.3",
+       "t10.4",
+       "t10.5",
+       "t10.6",
+       "t10.7",
+       "t10.8",
+       "t10.9",
+       "t10.10",
+       "t10.11",
+       "t10.12",
+       "t11.1",
+       "t11.2",
+       "t11.3",
+       "t11.4",
+       "t11.5",
+       "t11.6",
+       "t11.7",
+       "t11.8",
+       "t11.9",
+       "t11.10",
+       "t11.11",
+       "t11.12",
+       "t12.1",
+       "t12.2",
+       "t12.3",
+       "t12.4",
+       "t12.5",
+       "t12.6",
+       "t12.7",
+       "t12.8",
+       "t12.9",
+       "t12.10",
+       "t12.11",
+       "t12.12",
+       "t13.1",
+       "t13.2",
+       "t13.3",
+       "t13.4",
+       "t13.5",
+       "t13.6",
+       "t13.7",
+       "t13.8",
+       "t13.9",
+       "t13.10",
+       "t13.11",
+       "t13.12",
+       "t14.1",
+       "t14.2",
+       "t14.3",
+       "t14.4",
+       "t14.5",
+       "t14.6",
+       "t14.7",
+       "t14.8",
+       "t14.9",
+       "t14.10",
+       "t14.11",
+       "t14.12",
+       "t15.1",
+       "t15.2",
+       "t15.3",
+       "t15.4",
+       "t15.5",
+       "t15.6",
+       "t15.7",
+       "t15.8",
+       "t15.9",
+       "t15.10",
+       "t15.11",
+       "t15.12",
+       "t16.1",
+       "t16.2",
+       "t16.3",
+       "t16.4",
+       "t16.5",
+       "t16.6",
+       "t16.7",
+       "t16.8",
+       "t16.9",
+       "t16.10",
+       "t16.11",
+       "t16.12",
+       "t17.1",
+       "t17.2",
+       "t17.3",
+       "t17.4",
+       "t17.5",
+       "t17.6",
+       "t17.7",
+       "t17.8",
+       "t17.9",
+       "t17.10",
+       "t17.11",
+       "t17.12",
+       "t18.1",
+       "t18.2",
+       "t18.3",
+       "t18.4",
+       "t18.5",
+       "t18.6",
+       "t18.7",
+       "t18.8",
+       "t18.9",
+       "t18.10",
+       "t18.11",
+       "t18.12",
+       "t19.1",
+       "t19.2",
+       "t19.3",
+       "t19.4",
+       "t19.5",
+       "t19.6",
+       "t19.7",
+       "t19.8",
+       "t19.9",
+       "t19.10",
+       "t19.11",
+       "t19.12",
+       "t20.1",
+       "t20.2",
+       "t20.3",
+       "t20.4",
+       "t20.5",
+       "t20.6",
+       "t20.7",
+       "t20.8",
+       "t20.9",
+       "t20.10",
+       "t20.11",
+       "t20.12",
+       "t21.1",
+       "t21.2",
+       "t21.3",
+       "t21.4",
+       "t21.5",
+       "t21.6",
+       "t21.7",
+       "t21.8",
+       "t21.9",
+       "t21.10",
+       "t21.11",
+       "t21.12",
+       "t22.1",
+       "t22.2",
+       "t22.3",
+       "t22.4",
+       "t22.5",
+       "t22.6",
+       "t22.7",
+       "t22.8",
+       "t22.9",
+       "t22.10",
+       "t22.11",
+       "t22.12",
+       "t23.1",
+       "t23.2",
+       "t23.3",
+       "t23.4",
+       "t23.5",
+       "t23.6",
+       "t23.7",
+       "t23.8",
+       "t23.9",
+       "t23.10",
+       "t23.11",
+       "t23.12",
+       "t24.1",
+       "t24.2",
+       "t24.3",
+       "t24.4",
+       "t24.5",
+       "t24.6",
+       "t24.7",
+       "t24.8",
+       "t24.9",
+       "t24.10",
+       "t24.11",
+       "t24.12",
+       "t25.1",
+       "t25.2",
+       "t25.3",
+       "t25.4",
+       "t25.5",
+       "t25.6",
+       "t25.7",
+       "t25.8",
+       "t25.9",
+       "t25.10",
+       "t25.11",
+       "t25.12",
+       "t26.1",
+       "t26.2",
+       "t26.3",
+       "t26.4",
+       "t26.5",
+       "t26.6",
+       "t26.7",
+       "t26.8",
+       "t26.9",
+       "t26.10",
+       "t26.11",
+       "t26.12",
+       "t27.1",
+       "t27.2",
+       "t27.3",
+       "t27.4",
+       "t27.5",
+       "t27.6",
+       "t27.7",
+       "t27.8",
+       "t27.9",
+       "t27.10",
+       "t27.11",
+       "t27.12",
+       "t28.1",
+       "t28.2",
+       "t28.3",
+       "t28.4",
+       "t28.5",
+       "t28.6",
+       "t28.7",
+       "t28.8",
+       "t28.9",
+       "t28.10",
+       "t28.11",
+       "t28.12",
+       "t29.1",
+       "t29.2",
+       "t29.3",
+       "t29.4",
+       "t29.5",
+       "t29.6",
+       "t29.7",
+       "t29.8",
+       "t29.9",
+       "t29.10",
+       "t29.11",
+       "t29.12",
+       "t30.1",
+       "t30.2",
+       "t30.3",
+       "t30.4",
+       "t30.5",
+       "t30.6",
+       "t30.7",
+       "t30.8",
+       "t30.9",
+       "t30.10",
+       "t30.11",
+       "t30.12",
+       "t31.1",
+       "t31.2",
+       "t31.3",
+       "t31.4",
+       "t31.5",
+       "t31.6",
+       "t31.7",
+       "t31.8",
+       "t31.9",
+       "t31.10",
+       "t31.11",
+       "t31.12",
+       "t32.1",
+       "t32.2",
+       "t32.3",
+       "t32.4",
+       "t32.5",
+       "t32.6",
+       "t32.7",
+       "t32.8",
+       "t32.9",
+       "t32.10",
+       "t32.11",
+       "t32.12",
+       "t33.1",
+       "t33.2",
+       "t33.3",
+       "t33.4",
+       "t33.5",
+       "t33.6",
+       "t33.7",
+       "t33.8",
+       "t33.9",
+       "t33.10",
+       "t33.11",
+       "t33.12",
+       "t34.1",
+       "t34.2",
+       "t34.3",
+       "t34.4",
+       "t34.5",
+       "t34.6",
+       "t34.7",
+       "t34.8",
+       "t34.9",
+       "t34.10",
+       "t34.11",
+       "t34.12"
+      ],
+      "state": "sha256:34f571650c4b2dfd391b95b686ac9a6a1c2d4547346cd2f69b7a5a8e334fba42:219888",
+      "questions": "sha256:51836defb8febe0f1b8a9d513d9244a5337730449fec191207c3ba8626b111a3:301135"
+     }
+    ]
+   },
+   "recall": {
+    "queries": [
+     "Which request was slow?",
+     "What did log 17 show at line 200?"
+    ],
+    "budget": 2000,
+    "text": "sha256:fbf39a90255adc76d3b998e1845fdffb5b6344bc30b17ac34718e47ba85db8f5:4158",
+    "picked": [
+     {
+      "id": "t3.4",
+      "query": 1,
+      "score": 0.992,
+      "archive": [
+       946,
+       982
+      ]
+     },
+     {
+      "id": "t14.1",
+      "query": 0,
+      "score": 0.994,
+      "archive": [
+       5380,
+       5416
+      ]
+     }
+    ],
+    "stats": {
+     "candidates": 321,
+     "held": 111,
+     "recalled": 2,
+     "recalledTokens": 1386,
+     "drexUsd": 0,
+     "drexTokens": 788607,
+     "drexRequests": 2
+    },
+    "requests": [
+     {
+      "ids": [
+       "t1.1",
+       "t1.2",
+       "t1.3",
+       "t1.4",
+       "t1.5",
+       "t1.6",
+       "t1.7",
+       "t1.8",
+       "t1.9",
+       "t1.10",
+       "t1.11",
+       "t2.1",
+       "t2.2",
+       "t2.3",
+       "t2.4",
+       "t2.5",
+       "t2.6",
+       "t2.7",
+       "t2.9",
+       "t2.10",
+       "t3.1",
+       "t3.2",
+       "t3.3",
+       "t3.4",
+       "t3.6",
+       "t3.7",
+       "t3.8",
+       "t3.9",
+       "t3.10",
+       "t3.11",
+       "t4.1",
+       "t4.2",
+       "t4.3",
+       "t4.4",
+       "t4.5",
+       "t4.6",
+       "t4.7",
+       "t4.8",
+       "t4.9",
+       "t4.11",
+       "t5.1",
+       "t5.2",
+       "t5.3",
+       "t5.4",
+       "t5.5",
+       "t5.6",
+       "t5.9",
+       "t5.10",
+       "t6.1",
+       "t6.2",
+       "t6.3",
+       "t6.4",
+       "t6.5",
+       "t6.6",
+       "t6.7",
+       "t6.8",
+       "t6.9",
+       "t6.10",
+       "t6.11",
+       "t7.1",
+       "t7.3",
+       "t7.4",
+       "t7.5",
+       "t7.6",
+       "t7.7",
+       "t7.9",
+       "t7.10",
+       "t7.11",
+       "t8.1",
+       "t8.2",
+       "t8.3",
+       "t8.4",
+       "t8.5",
+       "t8.6",
+       "t8.7",
+       "t8.8",
+       "t8.9",
+       "t8.11",
+       "t9.1",
+       "t9.4",
+       "t9.6",
+       "t9.7",
+       "t9.9",
+       "t9.10",
+       "t9.11",
+       "t10.1",
+       "t10.2",
+       "t10.3",
+       "t10.4",
+       "t10.5",
+       "t10.7",
+       "t10.8",
+       "t10.10",
+       "t10.11",
+       "t10.12",
+       "t11.1",
+       "t11.2",
+       "t11.3",
+       "t11.4",
+       "t11.5",
+       "t11.6",
+       "t11.7",
+       "t11.8",
+       "t11.9",
+       "t11.10",
+       "t11.11",
+       "t11.12",
+       "t12.1",
+       "t12.2",
+       "t12.4",
+       "t12.5",
+       "t12.7",
+       "t12.8",
+       "t12.10",
+       "t12.11",
+       "t12.12",
+       "t13.1",
+       "t13.3",
+       "t13.4",
+       "t13.6",
+       "t13.8",
+       "t13.9",
+       "t13.10",
+       "t14.1",
+       "t14.2",
+       "t14.3",
+       "t14.6",
+       "t14.7",
+       "t14.8",
+       "t14.9",
+       "t14.10",
+       "t14.11",
+       "t15.1",
+       "t15.2",
+       "t15.3",
+       "t15.4",
+       "t15.5",
+       "t15.6",
+       "t15.7",
+       "t15.8",
+       "t15.10",
+       "t16.1",
+       "t16.2",
+       "t16.4",
+       "t16.5",
+       "t16.6",
+       "t16.7",
+       "t16.10",
+       "t16.11",
+       "t16.12",
+       "t17.1",
+       "t17.2",
+       "t17.3",
+       "t17.4",
+       "t17.5",
+       "t17.6",
+       "t17.7",
+       "t17.8",
+       "t17.9",
+       "t17.10",
+       "t17.11",
+       "t17.12",
+       "t18.1",
+       "t18.3",
+       "t18.4",
+       "t18.5",
+       "t18.6",
+       "t18.7",
+       "t18.8",
+       "t18.9",
+       "t18.11",
+       "t18.12",
+       "t19.2",
+       "t19.3",
+       "t19.4",
+       "t19.5",
+       "t19.6",
+       "t19.7",
+       "t19.8",
+       "t19.9",
+       "t19.10",
+       "t19.11",
+       "t19.12",
+       "t20.1",
+       "t20.2",
+       "t20.3",
+       "t20.4",
+       "t20.7",
+       "t20.8",
+       "t20.10",
+       "t20.11",
+       "t20.12",
+       "t21.1",
+       "t21.2",
+       "t21.3",
+       "t21.4",
+       "t21.7",
+       "t21.8",
+       "t21.10",
+       "t21.11",
+       "t21.12",
+       "t22.1",
+       "t22.2",
+       "t22.3",
+       "t22.4",
+       "t22.5",
+       "t22.6",
+       "t22.7",
+       "t22.8",
+       "t22.9",
+       "t22.11",
+       "t22.12",
+       "t23.1",
+       "t23.2",
+       "t23.4",
+       "t23.5",
+       "t23.6",
+       "t23.7",
+       "t23.11",
+       "t23.12"
+      ],
+      "state": "sha256:7b826fff57c716d43546ec6b8e1c7598b333f6d39930ee8670bbc5d8d5c4b98c:502411",
+      "questions": "sha256:751f363476ec414c3bb4406f74583550c152c812f5411f4d72674c0949be1528:134482"
+     },
+     {
+      "ids": [
+       "t24.2",
+       "t24.3",
+       "t24.4",
+       "t24.5",
+       "t24.6",
+       "t24.7",
+       "t24.8",
+       "t24.9",
+       "t24.10",
+       "t24.12",
+       "t25.1",
+       "t25.2",
+       "t25.3",
+       "t25.5",
+       "t25.6",
+       "t25.7",
+       "t25.8",
+       "t25.9",
+       "t25.10",
+       "t25.11",
+       "t25.12",
+       "t26.1",
+       "t26.3",
+       "t26.4",
+       "t26.8",
+       "t26.9",
+       "t26.10",
+       "t26.11",
+       "t27.1",
+       "t27.2",
+       "t27.3",
+       "t27.4",
+       "t27.5",
+       "t27.6",
+       "t27.7",
+       "t27.8",
+       "t27.9",
+       "t27.10",
+       "t27.11",
+       "t27.12",
+       "t28.1",
+       "t28.2",
+       "t28.3",
+       "t28.4",
+       "t28.5",
+       "t28.7",
+       "t28.8",
+       "t28.9",
+       "t28.10",
+       "t28.11",
+       "t29.1",
+       "t29.4",
+       "t29.5",
+       "t29.6",
+       "t29.7",
+       "t29.8",
+       "t29.10",
+       "t29.11",
+       "t29.12",
+       "t30.1",
+       "t30.3",
+       "t30.4",
+       "t30.5",
+       "t30.6",
+       "t30.7",
+       "t30.8",
+       "t30.10",
+       "t31.1",
+       "t31.2",
+       "t31.3",
+       "t31.4",
+       "t31.5",
+       "t31.6",
+       "t31.7",
+       "t31.8",
+       "t31.9",
+       "t31.10",
+       "t31.11",
+       "t32.1",
+       "t32.2",
+       "t32.3",
+       "t32.7",
+       "t32.8",
+       "t32.10",
+       "t32.11",
+       "t33.1",
+       "t33.2",
+       "t33.3",
+       "t33.4",
+       "t33.6",
+       "t33.7",
+       "t33.10",
+       "t34.1",
+       "t34.2",
+       "t34.4",
+       "t34.7",
+       "t34.8",
+       "t34.9",
+       "t34.10",
+       "t34.11",
+       "t34.12"
+      ],
+      "state": "sha256:07190d4c9b5c6533e84d3e4f46581f9f9f857847c35e20aee1fd98778bc7c62f:286196",
+      "questions": "sha256:a85ed2bb6147fe028f47b375a8a3538903c1de6d7d68906764ccd10cf1b45f8d:61861"
+     }
+    ]
+   }
+  }
+ ]
+}

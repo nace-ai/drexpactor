@@ -1,0 +1,38 @@
+[project]
+name = "drexpactor"
+dynamic = ["version"]
+description = "Compaction by Drex for coding agents in Python: what the work still needs stays word for word, and recall brings back the rest"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Nace AI" }]
+keywords = ["compaction", "context", "coding-agent", "drex", "llm"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/nace-ai/drexpactor"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/drexpactor/drex.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/drexpactor"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
