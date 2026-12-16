@@ -5,19 +5,38 @@ reads the whole session and judges every piece of it: what the work still needs 
 leaves a one-line note pointing into an archive on your disk. `recall` brings back what was cut, from plain
 questions.
 
-This is the Python port of the core of [drexpactor](https://github.com/nace-ai/drexpactor), which runs in pi and
-OpenCode from npm. It gives the same pieces, questions and cut as the TypeScript core; the tests check both against
-the same cases.
+This is the Python port of [drexpactor](https://github.com/nace-ai/drexpactor), which also runs in pi from npm. It
+gives the same pieces, questions and cut as the TypeScript core; the tests check both against the same cases.
 
-```python
-from drexpactor import Message, ToolCall, compact, drex_from_env, newest, recall
+## Hermes Agent
 
-drex = drex_from_env("my-agent")  # None without DREX_API_KEY
-budget = 0.35 * 200_000
-r = compact(messages, drex, budget, tail_from=newest(messages, 0.25 * budget))
-r.head  # the session before the tail, cut; r.cut goes to the next compaction as prior=
+Get a key: sign in at https://console.nace.ai/dashboard and create one under **API Keys**. Then:
+
+```sh
+uvx drexpactor install hermes
+export DREX_API_KEY=...   # or the line DREX_API_KEY=... in ~/.hermes/.env
 ```
 
-Get a key: sign in at https://console.nace.ai/dashboard and create one under **API Keys**.
+The installer copies Drexpactor into `~/.hermes/plugins/drexpactor` and runs
+`hermes config set context.engine drexpactor`. Use `--hermes-home PATH` for another Hermes home, and
+`hermes config set context.engine compressor` to go back.
+
+In Hermes, Drexpactor compacts once the prompt reaches 180K tokens or Hermes's share of the window, whichever comes
+first. The cut takes the place of the earlier turns, and the agent gets a `recall` tool. Without a key, or while
+Drex cannot be reached, Hermes's own compressor runs.
+
+## As a library
+
+```python
+from drexpactor import compact, drex_from_env, newest
+
+drex = drex_from_env("my-agent")  # None without DREX_API_KEY; the name is sent as X-Nace-Agent
+budget = 0.35 * 200_000
+r = compact(messages, drex, budget, tail_from=newest(messages, 0.25 * budget))
+r.head  # the session before the tail, cut; pass r.cut to the next compaction as prior=
+```
 
 For questions or support, reach out in the Nace Discord: https://discord.com/invite/nace-ai
+
+- X: https://x.com/NaceAI
+- LinkedIn: https://www.linkedin.com/company/nace-ai/

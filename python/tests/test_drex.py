@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import json
 import re
 import stat
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -13,38 +10,6 @@ import pytest
 
 from drexpactor import CLIENT, Drex, DrexError, Message, write_archive
 from drexpactor.drex import MAX_QUESTIONS
-
-
-@pytest.fixture
-def server():
-    """A Drex over HTTP that answers every question; `fail` holds statuses to answer first, one a request."""
-    seen: list[dict[str, Any]] = []
-    fail: list[int] = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:
-            body = json.loads(self.rfile.read(int(self.headers["content-length"])))
-            seen.append({"headers": {k.lower(): v for k, v in self.headers.items()}, **body})
-            if fail:
-                self.send_response(fail.pop(0))
-                self.send_header("retry-after-ms", "1")
-                self.end_headers()
-                self.wfile.write(b"busy")
-                return
-            answers = {k: {"type": "choice", "choice": "dead", "probabilities": {"dead": 1}} for k in body["questions"]}
-            out = json.dumps({"answers": answers, "usage": {"input_tokens": 1000}}).encode()
-            self.send_response(200)
-            self.send_header("content-type", "application/json")
-            self.end_headers()
-            self.wfile.write(out)
-
-        def log_message(self, *_: Any) -> None:
-            pass
-
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{httpd.server_address[1]}", seen, fail
-    httpd.shutdown()
 
 
 def question() -> dict[str, Any]:

@@ -18,6 +18,14 @@ from .messages import Message, ToolCall, rendered, tokens
 from .prune import newest
 from .recall import Recalled, recall
 
+
+def register(ctx):  # noqa: ANN001
+    """Hermes Agent loads this package, copied into its plugins, as its context engine: `register_context_engine`."""
+    from .hermes import DrexpactorEngine
+
+    ctx.register_context_engine(DrexpactorEngine())
+
+
 __all__ = [
     "CHUNK",
     "CLIENT",
@@ -36,6 +44,7 @@ __all__ = [
     "keep",
     "newest",
     "preface",
+    "register",
     "recall",
     "rendered",
     "tokens",

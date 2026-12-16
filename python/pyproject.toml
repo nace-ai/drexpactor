@@ -10,6 +10,9 @@ authors = [{ name = "Nace AI" }]
 keywords = ["compaction", "context", "coding-agent", "drex", "llm"]
 dependencies = []
 
+[project.scripts]
+drexpactor = "drexpactor.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/nace-ai/drexpactor"
 

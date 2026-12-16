@@ -28,7 +28,9 @@ call, and whatever it left out is gone for good.
   (`recall`), Drex reads the whole session again with that question in hand, and returns the passages that answer
   it.
 
-It hunts in **[pi](https://github.com/earendil-works/pi)**, where it is the compaction: pi writes no summary at all.
+It hunts in **[pi](https://github.com/earendil-works/pi)** and
+**[Hermes Agent](https://github.com/NousResearch/hermes-agent)**. In both the cut is the compaction: the agent
+writes no summary at all.
 
 > On 80 held-out sessions, at a third of the window, the agent still answers **90%** of what it knew. Keeping the
 > newest turns, it answers 77%. Against Intern's own LLM summary, the cut is level, at **a fiftieth of the cost**.
@@ -39,13 +41,22 @@ Get a key: sign in at https://console.nace.ai/dashboard and create one under **A
 a $5 credit, about a thousand compactions or recalls of a 120K-token session.
 
 ```sh
-export DREX_API_KEY=...   # in the shell pi starts from
+export DREX_API_KEY=...   # in the shell your agent starts from
 ```
 
-Then install it in pi:
+Then, for your agent:
+
+**pi**
 
 ```sh
 pi install npm:@nace-ai/drexpactor
+```
+
+**Hermes Agent**: this copies Drexpactor into `~/.hermes/plugins/drexpactor` and makes it Hermes's context engine
+(`context.engine: drexpactor`). The key can also go in `~/.hermes/.env`.
+
+```sh
+uvx drexpactor install hermes
 ```
 
 There is nothing else to set up. Work as usual; the next time the context fills, Drex eats first.
@@ -95,13 +106,13 @@ request, so the state here is the session itself, outputs included, and the ques
 3. **The cut.** The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. What
    makes it stays word for word, a gist piece keeps its first and last 300 characters, and the rest leaves a
    one-line note with its lines in the archive. Calls Drex finds dead go with their outputs. The cut session
-   replaces the old turns, and the newest turns stay as pi keeps them.
+   replaces the old turns, and the newest turns stay as they are.
 4. **recall.** Everything cut stays in an archive on your disk. The agent gets a `recall` tool: one to ten plain
    questions, answered with passages from the uncut session.
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that. If Drex cannot be reached, pi's own compaction runs.
+are larger than that. If Drex cannot be reached, the agent's own compaction runs.
 
 ### recall: fetch!
 
@@ -128,9 +139,9 @@ agent still holds is not returned again.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `DREX_API_KEY` | | Your key. Without it pi compacts as it always did. |
+| `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact between turns once the context reaches this many tokens. `0` leaves the moment to pi. |
+| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
 
 ## The bill, and what leaves your machine
@@ -145,6 +156,8 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
+- **In Hermes, the `compression` settings apply to Hermes's own compressor only**, the one that runs without a key
+  or while Drex cannot be reached. Drexpactor reads the settings above.
 - **Tried on macOS and Linux only.** It has not been run on Windows.
 
 ## Development
