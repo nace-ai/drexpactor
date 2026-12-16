@@ -48,8 +48,8 @@ for name, attrs in {
     sys.modules.setdefault(name, types.ModuleType(name)).__dict__.update(attrs)
 
 from drexpactor import cli, register  # noqa: E402
+from drexpactor.chat import from_chat  # noqa: E402
 from drexpactor.drex import CLIENT, VERSION  # noqa: E402
-from drexpactor.hermes import from_hermes  # noqa: E402
 
 
 def big(tag: str) -> str:
@@ -101,7 +101,7 @@ def engine(server, tmp_path, monkeypatch):
 
 
 def test_hermes_messages_read_as_drexpactor_messages() -> None:
-    msgs, at = from_hermes(session())
+    msgs, at = from_chat(session())
     assert [m.role for m in msgs] == [
         "user",
         "assistant",
