@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import uuid
 from typing import Any
@@ -13,13 +14,33 @@ from typing import Any
 from agent.context_engine import ContextEngine
 
 from .chat import NOTHING, RECALL, at, carry, from_chat, keep_share, restore, save, seen
-from .compact import TAIL_SHARE, compact, drex_from_env, preface, write_archive
+from .compact import TAIL_SHARE, compact, preface, write_archive
+from .drex import Drex
 from .prune import newest
 from .recall import recall
 
 logger = logging.getLogger(__name__)
 
 _HOW = "call the recall tool with a plain question, and it returns the passages that answer it."
+
+
+def _secret(name: str) -> str | None:
+    """A setting from the active Hermes profile. Hermes's gateway can serve several profiles from one process, so a
+    key is read through Hermes, never straight from the environment, which could hold another profile's."""
+    try:
+        from agent.secret_scope import get_secret
+    except ImportError:  # a Hermes from before profile-scoped secrets
+        return os.environ.get(name)
+    return get_secret(name)
+
+
+def _drex() -> Drex | None:
+    try:
+        key, base_url = _secret("DREX_API_KEY"), _secret("DREX_BASE_URL")
+    except Exception as e:  # no profile scope while profiles are multiplexed: no key, not another profile's
+        logger.warning("drexpactor: Hermes gave no Drex key for this profile (%s); its own compaction runs", e)
+        return None
+    return Drex(key, base_url=base_url, agent="hermes", attempts=3) if key else None
 
 
 class DrexpactorEngine(ContextEngine):
@@ -101,7 +122,7 @@ class DrexpactorEngine(ContextEngine):
         force: bool = False,
         memory_context: str = "",
     ) -> list[dict[str, Any]]:
-        drex = drex_from_env("hermes")
+        drex = _drex()
         if drex and time.monotonic() >= self._not_before:
             try:
                 return self._cut(messages, drex)
@@ -181,7 +202,7 @@ class DrexpactorEngine(ContextEngine):
     def handle_tool_call(self, name: str, args: dict[str, Any], **kwargs: Any) -> str:
         if name != "recall":
             return super().handle_tool_call(name, args, **kwargs)
-        drex = drex_from_env("hermes")
+        drex = _drex()
         if not drex:
             return json.dumps(
                 {"error": "DREX_API_KEY is not set. Read the archive file named in the compaction note by line number."}

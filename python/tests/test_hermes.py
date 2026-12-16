@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import types
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -185,6 +187,30 @@ def test_without_a_key_or_with_drex_down_hermes_compacts_as_it_always_did(engine
     monkeypatch.delenv("DREX_API_KEY")
     assert e.compress(session()) == session()[-2:] and e.compression_count == 3
     assert "DREX_API_KEY" in json.loads(e.handle_tool_call("recall", {"questions": ["x"]}, messages=session()))["error"]
+
+
+def test_the_key_comes_from_the_active_hermes_profile(engine, monkeypatch) -> None:
+    e, seen, _, _ = engine
+    url = os.environ["DREX_BASE_URL"]
+    scope = types.ModuleType("agent.secret_scope")
+    scope.get_secret = {"DREX_API_KEY": "profile-key", "DREX_BASE_URL": url}.get
+    monkeypatch.setitem(sys.modules, "agent.secret_scope", scope)
+    monkeypatch.setenv("DREX_API_KEY", "another-profile")
+    e.compress(session())
+    assert seen[-1]["headers"]["authorization"] == "Bearer profile-key"
+
+    # Profiles multiplexed with no scope set: Hermes refuses, and no key is used rather than another profile's.
+    def refuse(name: str, default: str | None = None) -> str:
+        raise RuntimeError("no secret scope")
+
+    scope.get_secret = refuse
+    n = len(seen)
+    assert e.compress(session()) == session()[-2:] and len(seen) == n
+
+
+def test_the_manifest_is_the_package_version(tmp_path) -> None:
+    text = (Path(cli.__file__).parent / "plugin.yaml").read_text()
+    assert "name: drexpactor\n" in text and f"version: {VERSION}\n" in text and "provides_tools" not in text
 
 
 def test_after_a_cut_the_next_waits_until_the_session_has_grown(engine, monkeypatch) -> None:
