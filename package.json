@@ -1,15 +1,22 @@
 {
   "name": "@nace-ai/drexpactor",
-  "version": "0.2.0",
-  "description": "Context compaction for pi and OpenCode, decided by Drex: the session is cut, not summarised, and what was cut comes back by asking.",
+  "version": "0.2.1",
+  "description": "Compaction with teeth: Drex cuts the session instead of summarising it, word for word, and recall brings back what was cut. 90% of what the agent knew still answered at a third of the window. For pi, OpenCode, Hermes Agent, mini-swe-agent and the OpenHands SDK.",
   "keywords": [
     "pi-package",
     "pi",
+    "pi-coding-agent",
     "opencode",
     "opencode-plugin",
+    "hermes-agent",
+    "mini-swe-agent",
+    "openhands",
     "compaction",
+    "context-compaction",
     "context",
-    "drex"
+    "recall",
+    "drex",
+    "nace"
   ],
   "license": "MIT",
   "repository": {

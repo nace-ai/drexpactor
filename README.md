@@ -19,7 +19,8 @@ When a coding agent fills its context, it writes itself a summary and carries on
 call, and whatever it left out is gone for good.
 
 **Drexpactor doesn't summarise. It bites.** It makes two decisions instead, both by
-[Drex](https://console.nace.ai/docs), Nace's decision model:
+[Drex](https://console.nace.ai/docs), Nace's decision model, a top-3 decision model in the world right now
+([Artificial Analysis](https://x.com/ArtificialAnlys/status/2132500597731676480)):
 
 - **What stays.** Drex reads the whole session in one request and judges every tool output, piece by piece: needed
   again, the gist is enough, or dead. The dead is eaten and the session is cut to the size you set. Nothing is
@@ -215,7 +216,8 @@ How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpact
 
 For questions or support, reach out in the Nace Discord: https://discord.com/invite/nace-ai
 
-Nace is on Discord, X and LinkedIn:
+- X: https://x.com/NaceAI
+- LinkedIn: https://www.linkedin.com/company/nace-ai/
 
 <p>
   <a href="https://discord.com/invite/nace-ai"><img src="https://img.shields.io/badge/Join_us_on_Discord-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Nace on Discord"></a>
