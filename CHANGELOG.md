@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-17
+
+- pi.dev: the package's page shows the README's hero and a recording of a live compaction in pi, starting as Drex
+  reads the session.
+
 ## [0.3.0] - 2026-12-17
 
 - In pi, each compaction plays above the editor while Drex reads the session: the session is drawn oldest first,
