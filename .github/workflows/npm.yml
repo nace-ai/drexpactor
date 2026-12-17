@@ -1,0 +1,23 @@
+name: npm
+
+# A tag npm-v<version> publishes the npm package by trusted publishing: no token is stored.
+on:
+  push:
+    tags: ["npm-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # npm 11.5.1 or later publishes through trusted publishing
+      - run: test "npm-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm test
+      - run: npm publish
