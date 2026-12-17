@@ -21,6 +21,8 @@ export interface Compacted {
   head: string;
   /** What to hand the next compaction of the same session as `prior`. */
   cut: Cut;
+  /** Every piece Drex judged, with its chances and what became of it. */
+  decisions: Pruned['decisions'];
   stats: Pruned['stats'];
 }
 
@@ -52,7 +54,7 @@ export async function compact(messages: Message[], drex: Drex, o: { budget: numb
   const r = await prune(messages, drex, { budget: o.budget, chunkChars: CHUNK, traces: 'drex', tailShare: TAIL_SHARE, tailFrom: o.tailFrom, prior });
   const round = (x: number) => Math.round(x * 1000) / 1000;
   const cut: Cut = Object.fromEntries(Object.entries(r.decisions).filter(([, d]) => d.level === 'cut').map(([id, d]) => [id, [round(d.needed), round(d.gist)]]));
-  return { head: r.head, cut, stats: r.stats };
+  return { head: r.head, cut, decisions: r.decisions, stats: r.stats };
 }
 
 /** What a host tells its agent above the cut session. */

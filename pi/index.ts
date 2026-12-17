@@ -1,11 +1,15 @@
 /** Drexpactor for pi. When the context is compacted, Drex's cut of the session takes the place of a written
  * summary; `recall` brings back what was cut. Without `DREX_API_KEY`, or when Drex cannot be reached, pi compacts
- * as it always does. */
+ * as it always does. In pi's terminal UI each compaction plays as it happens and stays in the chat (`view.ts`). */
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { TAIL_SHARE, compact, drexFromEnv, preface, writeArchive, type Cut } from '../src/compact.ts';
+import { CHUNK, TAIL_SHARE, compact, drexFromEnv, preface, writeArchive, type Cut } from '../src/compact.ts';
 import { fromPi, contextText, files } from '../src/hosts/pi.ts';
 import { newest } from '../src/prune.ts';
 import { recall } from '../src/recall.ts';
+import { readSession } from '../src/session.ts';
+import { Browser } from './browse.ts';
+import { isJudgement, judge, shape, type Judgement } from './judgement.ts';
+import { card, tokens, watch } from './view.ts';
 
 const number = (name: string, fallback: number): number => {
   const n = Number(process.env[name]);
@@ -26,9 +30,17 @@ interface Details {
 
 const listed = (tag: string, paths: string[]): string => (paths.length ? `\n\n<${tag}>\n${paths.join('\n')}\n</${tag}>` : '');
 
+/** The custom entry that keeps each compaction's judgement in the chat. */
+const CARD = 'drexpactor';
+
+const note = (j: Judgement): string => {
+  const cut = j.pieces.filter((p) => p.verdict === 'cut' || p.verdict === 'before').length;
+  return `drexpactor: kept ${tokens(j.tokens.after)} of ${tokens(j.tokens.before)} tokens of the earlier session, ${cut} of ${j.pieces.length} pieces cut, in ${j.seconds.toFixed(1)}s`;
+};
+
 /** The compaction of a branch, keeping its entries from `kept` on as they are. Without `kept` the newest messages
  * that fit a quarter of the budget are kept, and always the whole last turn: its outputs are still unread. */
-async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | undefined): Promise<{ summary: string; firstKeptEntryId: string | null; details: Details; note: string } | undefined> {
+async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | undefined, signal?: AbortSignal): Promise<{ summary: string; firstKeptEntryId: string | null; details: Details; judgement: Judgement; played?: Promise<void> } | undefined> {
   const drex = drexFromEnv('pi');
   if (!drex) return undefined;
   const { messages, at } = fromPi(entries);
@@ -45,24 +57,47 @@ async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | u
   }
   if (tailFrom === 0) return undefined; // nothing before the tail to cut
   const before = entries.findLast((e) => e.type === 'compaction' && e.details?.drexpactor)?.details.drexpactor as Details['drexpactor'] | undefined;
-  const r = await compact(messages, drex, { budget, tailFrom, prior: before?.cut });
-  const archive = writeArchive(ctx.sessionManager.getSessionId(), messages);
-  const touched = files(messages, tailFrom);
-  const summary =
-    preface(archive, 'call the recall tool with a plain question, and it returns the passages that answer it.') +
-    `\n\n<session>\n${r.head}\n</session>` + listed('read-files', touched.readFiles) + listed('modified-files', touched.modifiedFiles);
-  return {
-    summary,
-    firstKeptEntryId: tailFrom < messages.length ? entries[at[tailFrom]].id : null,
-    details: { ...touched, drexpactor: { cut: r.cut, stats: r.stats, archive } },
-    note: `drexpactor: kept ${Math.round(summary.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s`,
-  };
+  const session = readSession(messages, CHUNK);
+  const live = watch(ctx, shape(session, tailFrom));
+  try {
+    const r = await compact(messages, drex, { budget, tailFrom, prior: before?.cut });
+    // Nothing before the newest turns was long enough to judge: a compaction now would keep it all. Between turns
+    // the next turn tries again; on /compact pi compacts by itself.
+    if (signal?.aborted || !Object.keys(r.decisions).length) {
+      live.stop();
+      return undefined;
+    }
+    const archive = writeArchive(ctx.sessionManager.getSessionId(), messages);
+    const touched = files(messages, tailFrom);
+    const summary =
+      preface(archive, 'call the recall tool with a plain question, and it returns the passages that answer it.') +
+      `\n\n<session>\n${r.head}\n</session>` + listed('read-files', touched.readFiles) + listed('modified-files', touched.modifiedFiles);
+    const judgement = judge(session, tailFrom, r, before?.cut, archive);
+    return {
+      summary,
+      firstKeptEntryId: tailFrom < messages.length ? entries[at[tailFrom]].id : null,
+      details: { ...touched, drexpactor: { cut: r.cut, stats: r.stats, archive } },
+      judgement,
+      played: live.judged(judgement),
+    };
+  } catch (error) {
+    live.stop();
+    throw error;
+  }
 }
 
 export default function (pi: ExtensionAPI) {
   let warned = false;
   const failed = (ctx: ExtensionContext, error: unknown) => {
     if (ctx.hasUI) ctx.ui.notify(`drexpactor: ${error instanceof Error ? error.message : String(error)}; pi's own compaction runs instead`, 'warning');
+  };
+  // The terminal UI shows the compaction itself; elsewhere one line says what it did.
+  const tell = (ctx: ExtensionContext, j: Judgement) => ctx.hasUI && ctx.mode !== 'tui' && ctx.ui.notify(note(j), 'info');
+  // A session replaced since the compaction (/new, /resume) can no longer be written to; its card is dropped.
+  const land = (j: Judgement) => {
+    try {
+      pi.appendEntry(CARD, j);
+    } catch {}
   };
   const noKey = (ctx: ExtensionContext): boolean => {
     if (process.env.DREX_API_KEY) return false;
@@ -71,17 +106,30 @@ export default function (pi: ExtensionAPI) {
     return true;
   };
 
-  // `/compact`, and pi's own threshold on models whose window is within Drex's reach.
+  // `/compact`, and pi's own threshold on models whose window is within Drex's reach. The card comes after the
+  // compaction in the chat: once pi has saved the compaction, and once the live view has played it.
+  let landing: { summary: string; judgement: Judgement; waits: number } | undefined;
+  const arrive = (pending: NonNullable<typeof landing>) => {
+    if (--pending.waits) return;
+    land(pending.judgement);
+    if (landing === pending) landing = undefined;
+  };
   pi.on('session_before_compact', async (event, ctx) => {
+    landing = undefined;
     if (noKey(ctx)) return;
     try {
-      const r = await cutBranch(ctx, event.branchEntries, event.preparation.firstKeptEntryId);
-      if (!r || event.signal.aborted) return;
-      if (ctx.hasUI) ctx.ui.notify(r.note, 'info');
+      const r = await cutBranch(ctx, event.branchEntries, event.preparation.firstKeptEntryId, event.signal);
+      if (!r) return;
+      tell(ctx, r.judgement);
+      const pending = (landing = { summary: r.summary, judgement: r.judgement, waits: r.played ? 2 : 1 });
+      void r.played?.then(() => arrive(pending));
       return { compaction: { summary: r.summary, firstKeptEntryId: event.preparation.firstKeptEntryId, tokensBefore: event.preparation.tokensBefore, details: r.details } };
     } catch (error) {
       failed(ctx, error);
     }
+  });
+  pi.on('session_compact', async (event) => {
+    if (landing && event.compactionEntry.summary === landing.summary) arrive(landing);
   });
 
   // On a larger window the session would outgrow what Drex reads in one request before pi compacts, so the cut is
@@ -93,12 +141,42 @@ export default function (pi: ExtensionAPI) {
     try {
       const r = await cutBranch(ctx, ctx.sessionManager.getBranch(), undefined);
       if (!r) return;
-      if (ctx.hasUI) ctx.ui.notify(r.note, 'info');
-      return { entries: [...event.entries, { type: 'compaction', summary: r.summary, firstKeptEntryId: r.firstKeptEntryId, details: r.details }] };
+      tell(ctx, r.judgement);
+      const compaction = { type: 'compaction' as const, summary: r.summary, firstKeptEntryId: r.firstKeptEntryId, details: r.details };
+      // With a live view the card follows it into the chat; pi appends the compaction as soon as this returns.
+      if (r.played) {
+        void r.played.then(() => land(r.judgement));
+        return { entries: [...event.entries, compaction] };
+      }
+      return { entries: [...event.entries, compaction, { type: 'custom' as const, customType: CARD, data: r.judgement }] };
     } catch (error) {
       notBefore = Date.now() + 5 * 60_000;
       failed(ctx, error);
     }
+  });
+
+  pi.registerEntryRenderer(CARD, (entry, { expanded, keyHint }, theme) => {
+    const j = entry.data;
+    if (!isJudgement(j)) return undefined;
+    const hint = keyHint('app.tools.expand', 'to list the largest pieces');
+    return { render: (width: number) => card(j, expanded, width, theme, hint), invalidate() {} };
+  });
+
+  pi.registerCommand('drexpactor', {
+    description: 'Show the last Drex compaction piece by piece, with the text of what was cut',
+    handler: async (_args, ctx) => {
+      const last = ctx.sessionManager.getBranch().findLast((e) => e.type === 'custom' && e.customType === CARD && isJudgement(e.data));
+      const j = last?.type === 'custom' ? (last.data as Judgement) : undefined;
+      if (!j?.pieces.length) {
+        ctx.ui.notify('drexpactor: no Drex compaction on this branch yet. One runs when the context fills, or on /compact.', 'info');
+        return;
+      }
+      if (ctx.mode !== 'tui') return void ctx.ui.notify(note(j), 'info');
+      await ctx.ui.custom<void>((tui, theme, keys, close) => new Browser(tui, theme, keys, j, () => close()), {
+        overlay: true,
+        overlayOptions: { width: '90%', maxHeight: '90%', anchor: 'center' },
+      });
+    },
   });
 
   pi.registerTool({

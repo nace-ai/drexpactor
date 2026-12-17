@@ -19,7 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      # No install step: the extension and its tests have no dependencies.
+      # pi-tui, for the tests of pi's view; pi itself supplies it to the extension.
+      - run: npm ci
       - run: npm test
 
   python:
