@@ -1,7 +1,8 @@
 # drexpactor
 
 Compaction by [Drex](https://console.nace.ai) for coding agents written in Python: Hermes Agent, mini-swe-agent
-and agents built on the OpenHands Software Agent SDK. When the context fills, Drex reads the whole session and
+and agents built on the OpenHands Software Agent SDK. Drex is Nace's decision model, a top-3 decision model in
+the world right now ([Artificial Analysis](https://x.com/ArtificialAnlys/status/2132500597731676480)). When the context fills, Drex reads the whole session and
 judges every piece of it: what the work still needs stays word for word, and the rest leaves a one-line note
 pointing into an archive on your disk. `recall` brings back what was cut, from plain questions.
 
