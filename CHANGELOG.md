@@ -1,0 +1,23 @@
+# Changelog
+
+## [0.3.0] - 2026-12-17
+
+- In pi, each compaction plays above the editor while Drex reads the session: the session is drawn oldest first,
+  every piece as tall as Drex's chance that the work still needs it, and the cut sweeps through it. Then it moves
+  into the chat as a card; expand it for the largest pieces kept and cut.
+- `/drexpactor` opens the last compaction piece by piece, with the text of each piece from the archive.
+- A compaction that would cut nothing is no longer made: between turns the next turn tries again, and on `/compact`
+  pi compacts by itself.
+
+## [0.2.1] - 2026-12-16
+
+- README and package description: Drex's rank and the measured result.
+
+## [0.2.0] - 2026-12-15
+
+- The OpenCode plugin: the cut is sent in place of the old turns before each model call, and `recall` is a tool.
+
+## [0.1.0] - 2026-12-15
+
+- The pi extension: Drex's cut of the session takes the place of pi's written summary, and `recall` brings back what
+  was cut.

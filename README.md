@@ -12,7 +12,7 @@
 </p>
 
 [Feed it](#-feed-it) · [How it performs](#-how-it-performs) · [Your own sessions](#check-it-on-your-own-sessions) ·
-[How it bites](#-how-it-bites) · [Settings](#settings) · [Where it doesn't bite](#where-it-doesnt-bite) ·
+[How it bites](#-how-it-bites) · [Watch it bite](#watch-it-bite) · [Settings](#settings) · [Where it doesn't bite](#where-it-doesnt-bite) ·
 [Support and community](#support-and-community)
 
 When a coding agent fills its context, it writes itself a summary and carries on from that. The summary is a model
@@ -143,6 +143,15 @@ are larger than that; in OpenCode, mini-swe-agent and OpenHands it also compacts
 cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given as
 `DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
 
+### Watch it bite
+
+In pi, each compaction plays above the editor while Drex reads the session. The session is drawn oldest first,
+every piece as tall as Drex's chance that the work still needs it, and the cut sweeps through it: what stays turns
+green, what is cut crumbles. Then the picture moves into the chat as a card. `/drexpactor` opens the last
+compaction piece by piece, with the text of each piece from the archive.
+
+<img src="https://raw.githubusercontent.com/nace-ai/drexpactor/main/docs/assets/drexpactor-pi.gif" width="100%" alt="A real pi session, recorded in the terminal. The agent reads every file of a repository one at a time before changing a constant in src/drex.ts. When the context passes the limit, the Drexpactor view opens above the editor: Drex is reading the session, a beam crossing it. Then a sweep runs from the oldest piece to the newest, and the session settles into a skyline of Drex's judgement: low grey bars for the pieces cut, green for those kept, and a tall green block at src/drex.ts, the file the agent is about to edit. The view moves into the chat as a card, and the agent goes on reading and makes the edit. Then /drexpactor opens the last compaction: the skyline with the selected piece marked, the list of pieces with what became of each, Drex's chance that each is needed, its size and its archive lines, and, on Enter, the text of a cut piece read back from the archive.">
+
 ### recall: fetch!
 
 Drex ate it; ask and it brings it back. The agent calls the tool with its question:
@@ -198,19 +207,20 @@ written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder
 ## Development
 
 ```sh
-npm test                      # the pi and OpenCode plugins, the cut and recall against a stub Drex; no key, no network
+npm ci && npm test            # the pi and OpenCode plugins, pi's view, the cut and recall against a stub Drex
 node eval/run.ts report ...   # the replay eval on your own sessions; see eval/README.md
 node eval/live.ts task        # pi, compacting mid-task, over RPC
 cd python && uv run pytest    # the Python port and its Hermes and mini-swe-agent adapters
 uv run --with openhands-sdk pytest tests/test_openhands.py   # the OpenHands condenser; Python 3.12 or later
 ```
 
-There is no build step: Node runs the TypeScript as it is. The Python port in
+There is no build step: Node runs the TypeScript as it is, and the tests need no key and no network. The Python port in
 [python/](https://github.com/nace-ai/drexpactor/tree/main/python) is for agents written in Python; the cases it is
 checked against come from the TypeScript core (`node python/tests/parity.ts` writes them, and `npm test` fails
 when they are out of date). The animation at the top is
 [docs/assets/src/hero.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
-How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/bites.html).
+How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/bites.html). The recording in Watch it bite is a
+real pi session with Claude Haiku 4.5, captured from tmux.
 
 ## Support and community
 
