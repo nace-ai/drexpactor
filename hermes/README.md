@@ -11,6 +11,7 @@ This folder is the plugin Hermes's catalog installs: the engine (`hermes.py`) an
 
 ```sh
 hermes plugins install drexpactor
+hermes plugins enable drexpactor
 hermes config set context.engine drexpactor
 ```
 

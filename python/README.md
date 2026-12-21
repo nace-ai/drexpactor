@@ -19,7 +19,7 @@ export DREX_API_KEY=...   # or the line DREX_API_KEY=... in ~/.hermes/.env
 ```
 
 The installer copies Drexpactor's Hermes plugin into `~/.hermes/plugins/drexpactor` and runs
-`hermes config set context.engine drexpactor`. Use `--hermes-home PATH` for another Hermes home, `--force` to replace
+`hermes plugins enable drexpactor` and `hermes config set context.engine drexpactor`. Use `--hermes-home PATH` for another Hermes home, `--force` to replace
 an earlier version, and `hermes config set context.engine compressor` to go back. The plugin is the engine and the
 core it runs, without the other agents' adapters or this installer: the same files as the repository's
 [hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, whose README says what is sent to Drex and

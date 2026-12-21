@@ -1,4 +1,5 @@
-"""`drexpactor install hermes`: copy the Hermes plugin into a Hermes home as its context engine, and select it."""
+"""`drexpactor install hermes`: copy the Hermes plugin into a Hermes home, enable it, and select it as the context
+engine."""
 
 from __future__ import annotations
 
@@ -77,21 +78,24 @@ def install_hermes(home: Path, force: bool, select: bool) -> int:
     prefix = (
         f"HERMES_HOME={home} " if os.environ.get("HERMES_HOME") != str(home) and home != Path.home() / ".hermes" else ""
     )
-    command = f"{prefix}hermes config set context.engine drexpactor"
+    # Hermes loads only the plugins listed in plugins.enabled, and falls back to its own compressor without a word.
+    steps = [["plugins", "enable", "drexpactor"], ["config", "set", "context.engine", "drexpactor"]]
+    commands = [f"{prefix}hermes {' '.join(step)}" for step in steps]
     hermes = shutil.which("hermes")
     if select and hermes:
-        print(f"Running: {command}", flush=True)
-        done = subprocess.run(
-            [hermes, "config", "set", "context.engine", "drexpactor"], env={**os.environ, "HERMES_HOME": str(home)}
-        )
-        if done.returncode:
-            print(
-                f"Hermes could not select the engine (exit {done.returncode}). Run it yourself: {command}",
-                file=sys.stderr,
+        for step, command in zip(steps, commands, strict=True):
+            print(f"Running: {command}", flush=True)
+            done = subprocess.run(
+                [hermes, *step], env={**os.environ, "HERMES_HOME": str(home)}, stdin=subprocess.DEVNULL
             )
-            return done.returncode
+            if done.returncode:
+                print(
+                    f"Hermes could not run it (exit {done.returncode}). Run it yourself: {' && '.join(commands)}",
+                    file=sys.stderr,
+                )
+                return done.returncode
     else:
-        print(f"Select it with: {command}")
+        print(f"Enable and select it with: {' && '.join(commands)}")
     print(f"To go back to Hermes's own compressor: {prefix}hermes config set context.engine compressor")
     print()
     print("Set your Drex key (get one at https://console.nace.ai/dashboard, under API Keys). Either export it:")
@@ -108,7 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("agent", choices=["hermes"])
     p.add_argument("--hermes-home", metavar="PATH", help="Hermes home directory (default: $HERMES_HOME or ~/.hermes)")
     p.add_argument("--force", action="store_true", help="replace an existing, different copy")
-    p.add_argument("--no-select", action="store_true", help="only copy the files; print the command that selects it")
+    p.add_argument(
+        "--no-select", action="store_true", help="only copy the files; print the commands that enable and select it"
+    )
     args = parser.parse_args(argv)
     home = Path(args.hermes_home or os.environ.get("HERMES_HOME") or Path.home() / ".hermes").expanduser()
     return install_hermes(home, args.force, not args.no_select)
