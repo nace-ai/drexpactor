@@ -63,8 +63,8 @@ pi install npm:@nace-ai/drexpactor
 ```
 
 **Hermes Agent**: this copies Drexpactor's Hermes plugin, the repository's
-[hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, into `~/.hermes/plugins/drexpactor` and
-makes it Hermes's context engine (`context.engine: drexpactor`). The key can also go in `~/.hermes/.env`. Hermes
+[hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, into `~/.hermes/plugins/drexpactor`, enables it
+and makes it Hermes's context engine (`context.engine: drexpactor`). The key can also go in `~/.hermes/.env`. Hermes
 reads the settings below from its active profile, and each profile keeps its own archives.
 
 ```sh

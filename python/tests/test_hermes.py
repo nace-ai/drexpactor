@@ -278,9 +278,30 @@ def test_the_installer_copies_the_hermes_plugin_into_hermes(tmp_path, monkeypatc
     dest = hermes / "plugins" / "drexpactor"
     assert {p.name: p.read_bytes() for p in dest.iterdir()} == cli.hermes_plugin()
     assert f"version: {VERSION}" in (dest / "plugin.yaml").read_text()
-    assert "hermes config set context.engine drexpactor" in capsys.readouterr().out
+    assert "hermes plugins enable drexpactor && " in capsys.readouterr().out
     assert cli.main(["install", "hermes", "--hermes-home", str(hermes)]) == 0
     (dest / "prune.py").write_text("changed")
     assert cli.main(["install", "hermes", "--hermes-home", str(hermes)]) == 1
     assert cli.main(["install", "hermes", "--hermes-home", str(hermes), "--force"]) == 0
     assert (dest / "prune.py").read_text() != "changed"
+
+
+def test_the_installer_enables_the_plugin_before_selecting_it(tmp_path, monkeypatch) -> None:
+    ran: list[tuple[list[str], str]] = []
+    monkeypatch.setattr(cli.shutil, "which", lambda _: "/bin/hermes")
+    monkeypatch.setattr(
+        cli.subprocess,
+        "run",
+        lambda cmd, env, stdin: ran.append((cmd, env["HERMES_HOME"])) or types.SimpleNamespace(returncode=0),
+    )
+    assert cli.main(["install", "hermes", "--hermes-home", str(tmp_path)]) == 0
+    assert ran == [
+        (["/bin/hermes", "plugins", "enable", "drexpactor"], str(tmp_path)),
+        (["/bin/hermes", "config", "set", "context.engine", "drexpactor"], str(tmp_path)),
+    ]
+    ran.clear()
+    monkeypatch.setattr(
+        cli.subprocess, "run", lambda cmd, env, stdin: ran.append(cmd) or types.SimpleNamespace(returncode=2)
+    )
+    assert cli.main(["install", "hermes", "--hermes-home", str(tmp_path)]) == 2
+    assert len(ran) == 1
