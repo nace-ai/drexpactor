@@ -193,6 +193,18 @@ def test_without_a_key_or_with_drex_down_hermes_compacts_as_it_always_did(engine
     assert "DREX_API_KEY" in json.loads(e.handle_tool_call("recall", {"questions": ["x"]}, messages=session()))["error"]
 
 
+def test_a_hermes_that_binds_a_host_gives_its_own_compressor(engine) -> None:
+    e, _, fail, _ = engine
+    given: list[_ContextCompressor] = []
+    e.bind_host(types.SimpleNamespace(stock_compressor=lambda: given.append(_ContextCompressor()) or given[-1]))
+    fail.append(400)
+    assert e.compress(session()) == session()[-2:]
+    assert len(given) == 1 and given[0].compression_count == 1 and e.compression_count == 1
+    # A model switch asks for a new one; Drex is not asked again yet after the failure.
+    e.update_model("model-y", 100_000)
+    assert e.compress(session()) == session()[-2:] and len(given) == 2
+
+
 def test_every_setting_comes_from_the_active_hermes_profile(engine, monkeypatch) -> None:
     e, seen, _, _ = engine
     profile = {"DREX_API_KEY": "profile-key", "DREX_BASE_URL": os.environ["DREX_BASE_URL"], "DREXPACTOR_KEEP": "0.008"}

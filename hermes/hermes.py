@@ -75,6 +75,7 @@ class DrexpactorEngine(ContextEngine):
         self.session_id = ""
         self._model: dict[str, Any] = {}
         self._fallback: Any = None
+        self._host: Any = None
         self._floor = 0  # the prompt's tokens just after the last cut
         self._cut_pending = False
         self._not_before = 0.0  # after a failure, not again on every turn: Hermes's own compressor runs meanwhile
@@ -89,6 +90,10 @@ class DrexpactorEngine(ContextEngine):
         if hasattr(self, "model_thresholds"):
             clone.model_thresholds = dict(self.model_thresholds)
         return clone
+
+    def bind_host(self, host: Any) -> None:
+        """Hermes 1.0.8 and later: Hermes's own compressor comes from `host.stock_compressor()`."""
+        self._host = host
 
     def on_session_start(self, session_id: str, **kwargs: Any) -> None:
         self.session_id = session_id or self.session_id
@@ -159,7 +164,11 @@ class DrexpactorEngine(ContextEngine):
 
     def _own(self, messages: list[dict[str, Any]], **kwargs: Any) -> list[dict[str, Any]]:
         """Hermes's built-in compressor, for the model Hermes last gave the engine."""
+        if self._fallback is None and self._host is not None:
+            self._fallback = self._host.stock_compressor()
         if self._fallback is None:
+            # shortcut: a Hermes before 1.0.8 has no host to ask, so its compressor is built here from what
+            # `update_model` gave; drop this when requires_hermes reaches 1.0.8.
             from agent.context_compressor import ContextCompressor
 
             if not self._model:
