@@ -7,24 +7,15 @@ from .compact import (
     Cut,
     archive_path,
     compact,
-    drex_from_env,
-    home,
     keep,
     preface,
     write_archive,
 )
 from .drex import CLIENT, Drex, DrexError
+from .env import drex_from_env, home
 from .messages import Message, ToolCall, rendered, tokens
 from .prune import newest
 from .recall import Recalled, recall
-
-
-def register(ctx):  # noqa: ANN001
-    """Hermes Agent loads this package, copied into its plugins, as its context engine: `register_context_engine`."""
-    from .hermes import DrexpactorEngine
-
-    ctx.register_context_engine(DrexpactorEngine())
-
 
 __all__ = [
     "CHUNK",
@@ -44,7 +35,6 @@ __all__ = [
     "keep",
     "newest",
     "preface",
-    "register",
     "recall",
     "rendered",
     "tokens",

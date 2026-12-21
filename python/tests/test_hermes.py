@@ -46,10 +46,13 @@ for name, attrs in {
     "agent": {},
     "agent.context_engine": {"ContextEngine": _ContextEngine},
     "agent.context_compressor": {"ContextCompressor": _ContextCompressor},
+    # Hermes serving one profile: a setting missing from the profile's `.env` falls through to the environment.
+    "agent.secret_scope": {"get_secret": lambda name, default=None: os.environ.get(name, default)},
+    "hermes_constants": {"get_hermes_home": lambda: Path(os.environ["HERMES_HOME"])},
 }.items():
     sys.modules.setdefault(name, types.ModuleType(name)).__dict__.update(attrs)
 
-from drexpactor import cli, register  # noqa: E402
+from drexpactor import cli, hermes  # noqa: E402
 from drexpactor.chat import from_chat  # noqa: E402
 from drexpactor.drex import CLIENT, VERSION  # noqa: E402
 
@@ -90,12 +93,12 @@ def engine(server, tmp_path, monkeypatch):
     for k, v in {
         "DREX_API_KEY": "k",
         "DREX_BASE_URL": url,
-        "DREXPACTOR_HOME": str(tmp_path),
+        "HERMES_HOME": str(tmp_path),
         "DREXPACTOR_KEEP": "0.008",
     }.items():
         monkeypatch.setenv(k, v)
     found: dict[str, Any] = {}
-    register(types.SimpleNamespace(register_context_engine=lambda e: found.setdefault("engine", e)))
+    hermes.register(types.SimpleNamespace(register_context_engine=lambda e: found.setdefault("engine", e)))
     e = found["engine"].clone_for_agent()
     e.on_session_start("ses 1")
     e.update_model("model-x", 200_000, base_url="https://llm", api_key="sk", provider="p", api_mode="chat")
@@ -131,8 +134,9 @@ def test_the_cut_takes_the_place_of_the_earlier_turns_and_the_next_one_reads_the
     assert [m.get("tool_call_id") for m in out[2:]] == [None, "x3"]  # the last turn stays whole
     h = seen[0]["headers"]
     assert (h["x-nace-client"], h["user-agent"], h["x-nace-agent"]) == (CLIENT, CLIENT, "hermes")
-    archive = (home / "archives" / "ses_1.txt").read_text()
-    assert "DEAD line 5" in archive and str(home / "archives" / "ses_1.txt") in cut
+    archive = (home / "drexpactor" / "archives" / "ses_1.txt").read_text()
+    assert "DEAD line 5" in archive and str(home / "drexpactor" / "archives" / "ses_1.txt") in cut
+    assert (home / "drexpactor" / "cuts" / "ses_1.json").is_file()
     assert e.compression_count == 1
 
     # Hermes keeps only the cut; the next compaction puts the messages it replaced back, and asks nothing again
@@ -147,7 +151,7 @@ def test_the_cut_takes_the_place_of_the_earlier_turns_and_the_next_one_reads_the
     ]
     again = e.compress(later)
     assert not ({i for s in seen[1:] for i in s["questions"]} & asked & {"t1.1"})
-    assert "DEAD line 5" in (home / "archives" / "ses_1.txt").read_text()
+    assert "DEAD line 5" in (home / "drexpactor" / "archives" / "ses_1.txt").read_text()
     # The cut rides on the user's message the tail starts with, so the turns still alternate.
     assert [m["role"] for m in again] == ["system", "user", "assistant"]
     assert "Never edit src/generated." in again[1]["content"] and again[1]["content"].endswith("\n\nNow run the tests.")
@@ -189,23 +193,63 @@ def test_without_a_key_or_with_drex_down_hermes_compacts_as_it_always_did(engine
     assert "DREX_API_KEY" in json.loads(e.handle_tool_call("recall", {"questions": ["x"]}, messages=session()))["error"]
 
 
-def test_the_key_comes_from_the_active_hermes_profile(engine, monkeypatch) -> None:
+def test_a_hermes_that_binds_a_host_gives_its_own_compressor(engine) -> None:
+    e, _, fail, _ = engine
+    given: list[_ContextCompressor] = []
+    e.bind_host(types.SimpleNamespace(stock_compressor=lambda: given.append(_ContextCompressor()) or given[-1]))
+    fail.append(400)
+    assert e.compress(session()) == session()[-2:]
+    assert len(given) == 1 and given[0].compression_count == 1 and e.compression_count == 1
+    # A model switch asks for a new one; Drex is not asked again yet after the failure.
+    e.update_model("model-y", 100_000)
+    assert e.compress(session()) == session()[-2:] and len(given) == 2
+
+
+def test_every_setting_comes_from_the_active_hermes_profile(engine, monkeypatch) -> None:
     e, seen, _, _ = engine
-    url = os.environ["DREX_BASE_URL"]
-    scope = types.ModuleType("agent.secret_scope")
-    scope.get_secret = {"DREX_API_KEY": "profile-key", "DREX_BASE_URL": url}.get
-    monkeypatch.setitem(sys.modules, "agent.secret_scope", scope)
-    monkeypatch.setenv("DREX_API_KEY", "another-profile")
+    profile = {"DREX_API_KEY": "profile-key", "DREX_BASE_URL": os.environ["DREX_BASE_URL"], "DREXPACTOR_KEEP": "0.008"}
+    monkeypatch.setattr(hermes, "get_secret", lambda name, default=None: profile.get(name, default))
+    for k, v in {"DREX_API_KEY": "another-profile", "DREXPACTOR_KEEP": "0.9", "DREXPACTOR_AT": "1000"}.items():
+        monkeypatch.setenv(k, v)
+    e.update_model("model-x", 200_000)
+    assert e.threshold_tokens == 150_000
     e.compress(session())
     assert seen[-1]["headers"]["authorization"] == "Bearer profile-key"
+    profile["DREXPACTOR_AT"] = "30000"
+    e.update_model("model-x", 200_000)
+    assert e.threshold_tokens == 30_000
 
     # Profiles multiplexed with no scope set: Hermes refuses, and no key is used rather than another profile's.
     def refuse(name: str, default: str | None = None) -> str:
         raise RuntimeError("no secret scope")
 
-    scope.get_secret = refuse
+    monkeypatch.setattr(hermes, "get_secret", refuse)
     n = len(seen)
     assert e.compress(session()) == session()[-2:] and len(seen) == n
+
+
+def test_each_profile_keeps_its_own_archives_and_cuts(engine, tmp_path, monkeypatch) -> None:
+    e, *_ = engine
+    e.compress(session())
+    other = tmp_path / "profiles" / "work"
+    monkeypatch.setenv("HERMES_HOME", str(other))
+    e.compress(session())
+    for home in (tmp_path, other):
+        assert (home / "drexpactor" / "archives" / "ses_1.txt").is_file()
+        assert (home / "drexpactor" / "cuts" / "ses_1.json").is_file()
+
+
+def test_the_catalog_folder_is_the_hermes_plugin_and_reads_no_environment() -> None:
+    folder = Path(__file__).resolve().parents[2] / "hermes"
+    plugin = cli.hermes_plugin()
+    names = {p.name for p in folder.iterdir()} - {"__pycache__"}
+    assert names == {*plugin, "README.md", "LICENSE"}, "run scripts/hermes_catalog.py"
+    for name, data in plugin.items():
+        assert (folder / name).read_bytes() == data, f"hermes/{name} differs: run scripts/hermes_catalog.py"
+    assert (folder / "LICENSE").read_bytes() == (Path(cli.__file__).parents[2] / "LICENSE").read_bytes()
+    code = "\n".join(data.decode() for name, data in plugin.items() if name.endswith(".py"))
+    assert "os.environ" not in code and "getenv" not in code
+    assert not {"cli.py", "env.py", "mini.py", "openhands.py"} & set(plugin)
 
 
 def test_the_manifest_is_the_package_version(tmp_path) -> None:
@@ -225,16 +269,15 @@ def test_after_a_cut_the_next_waits_until_the_session_has_grown(engine, monkeypa
     assert not e.should_compress(40_000 + budget / 4 - 1) and e.should_compress(40_000 + budget / 4)
 
 
-def test_the_installer_copies_the_package_into_hermes(tmp_path, monkeypatch, capsys) -> None:
+def test_the_installer_copies_the_hermes_plugin_into_hermes(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli.shutil, "which", lambda _: None)
     assert cli.main(["install", "hermes", "--hermes-home", str(tmp_path / "none")]) == 1
     hermes = tmp_path / "hermes"
     hermes.mkdir()
     assert cli.main(["install", "hermes", "--hermes-home", str(hermes)]) == 0
     dest = hermes / "plugins" / "drexpactor"
-    assert {"__init__.py", "hermes.py", "prune.py", "plugin.yaml"} <= {p.name for p in dest.iterdir()}
+    assert {p.name: p.read_bytes() for p in dest.iterdir()} == cli.hermes_plugin()
     assert f"version: {VERSION}" in (dest / "plugin.yaml").read_text()
-    assert "register_context_engine" in (dest / "__init__.py").read_text()[:8192]
     assert "hermes config set context.engine drexpactor" in capsys.readouterr().out
     assert cli.main(["install", "hermes", "--hermes-home", str(hermes)]) == 0
     (dest / "prune.py").write_text("changed")
