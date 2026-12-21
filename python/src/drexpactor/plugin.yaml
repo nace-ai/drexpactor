@@ -1,9 +1,20 @@
 name: drexpactor
-version: 0.1.2
+version: 0.2.0
 description: "Compaction by Drex: what the work still needs stays word for word, and recall brings back the rest."
 author: Nace.AI
 homepage: https://github.com/nace-ai/drexpactor
 license: MIT
 requires_hermes: ">=0.22.2"
 optional_env:
-  - DREX_API_KEY
+  - name: DREX_API_KEY
+    description: "Your Drex key, from https://console.nace.ai/dashboard under API Keys. Without it Hermes's own compressor runs."
+    password: true
+  - name: DREX_BASE_URL
+    description: "The Drex API the session and the key are sent to. Default https://console.nace.ai."
+    password: false
+  - name: DREXPACTOR_AT
+    description: "Context tokens at which Drexpactor compacts, when that is below Hermes's own threshold. Default 180000; 0 leaves it to Hermes."
+    password: false
+  - name: DREXPACTOR_KEEP
+    description: "The share of the context window kept after a compaction. Default 0.35."
+    password: false

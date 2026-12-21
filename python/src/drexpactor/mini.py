@@ -19,8 +19,9 @@ from typing import Any
 from minisweagent.agents.default import DefaultAgent
 from minisweagent.agents.interactive import InteractiveAgent
 
-from .chat import NOTHING, at, carry, from_chat, keep_share, seen, text_of
-from .compact import TAIL_SHARE, compact, drex_from_env, preface, write_archive
+from .chat import NOTHING, carry, from_chat, seen, text_of
+from .compact import TAIL_SHARE, compact, preface, write_archive
+from .env import at, drex_from_env, home, keep_share
 from .messages import Message, tokens
 from .prune import newest
 from .recall import recall
@@ -128,7 +129,7 @@ class Drexpactor:
         if tail_from in (0, len(msgs)):
             return  # nothing before the newest turns to cut yet
         r = compact(msgs, drex, budget, tail_from=tail_from, prior=self._cut.cut if self._cut else None)
-        archive = write_archive(self.session, msgs)
+        archive = write_archive(home() / "archives", self.session, msgs)
         text = preface(archive, _HOW) + f"\n\n<session>\n{r.head}\n</session>"
         first = k + where[tail_from]
         self._cut = _Cut(first, rows[first], text, r.cut, tail_from, len(msgs))
@@ -167,7 +168,7 @@ class Drexpactor:
         while k < len(self._rows) and self._rows[k].get("role") == "system":
             k += 1
         msgs, _ = from_chat(self._rows[k:])
-        write_archive(self.session, msgs)
+        write_archive(home() / "archives", self.session, msgs)
         try:
             # Nothing the model has in front of it is returned again: what it was sent, and its reply since.
             r = recall(

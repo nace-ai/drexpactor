@@ -62,8 +62,10 @@ pi install npm:@nace-ai/drexpactor
 { "plugin": ["@nace-ai/drexpactor"] }
 ```
 
-**Hermes Agent**: this copies Drexpactor into `~/.hermes/plugins/drexpactor` and makes it Hermes's context engine
-(`context.engine: drexpactor`). The key can also go in `~/.hermes/.env`.
+**Hermes Agent**: this copies Drexpactor's Hermes plugin, the repository's
+[hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, into `~/.hermes/plugins/drexpactor` and
+makes it Hermes's context engine (`context.engine: drexpactor`). The key can also go in `~/.hermes/.env`. Hermes
+reads the settings below from its active profile, and each profile keeps its own archives.
 
 ```sh
 uvx drexpactor install hermes
@@ -180,7 +182,7 @@ agent still holds is not returned again.
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
 | `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In OpenCode, mini-swe-agent and OpenHands it also compacts by 70% of the model's window. |
-| `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. |
+| `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. Hermes keeps them in the profile's `drexpactor/` folder instead. |
 
 ## The bill, and what leaves your machine
 
@@ -188,7 +190,8 @@ Drex is $0.04 per million input tokens. A compaction sends the session once: $0.
 token session. A recall sends it again, for the same price.
 
 The session text goes to Nace's API (`console.nace.ai`) for each of those requests, images excluded. Archives are
-written to `DREXPACTOR_HOME` on your machine and nowhere else; delete the folder whenever you like.
+written to `DREXPACTOR_HOME` on your machine (in Hermes, the profile's `drexpactor/` folder) and nowhere else, and
+are kept until you delete them; delete the folder whenever you like.
 
 ## Where it doesn't bite
 
@@ -217,7 +220,9 @@ uv run --with openhands-sdk pytest tests/test_openhands.py   # the OpenHands con
 There is no build step: Node runs the TypeScript as it is, and the tests need no key and no network. The Python port in
 [python/](https://github.com/nace-ai/drexpactor/tree/main/python) is for agents written in Python; the cases it is
 checked against come from the TypeScript core (`node python/tests/parity.ts` writes them, and `npm test` fails
-when they are out of date). The animation at the top is
+when they are out of date). The Hermes plugin in [hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes),
+which Hermes's plugin catalog installs, is written from the Python package by `python/scripts/hermes_catalog.py`,
+and the Python tests fail when it is out of date. The animation at the top is
 [docs/assets/src/hero.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/hero.html), rendered by `record_hero.py` beside it, and the diagram in
 How it bites is [docs/assets/src/bites.html](https://github.com/nace-ai/drexpactor/blob/main/docs/assets/src/bites.html). The recording in Watch it bite is a
 real pi session with Claude Haiku 4.5, captured from tmux.

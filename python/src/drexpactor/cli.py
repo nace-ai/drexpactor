@@ -1,4 +1,4 @@
-"""`drexpactor install hermes`: copy this package into a Hermes home as its context engine, and select it."""
+"""`drexpactor install hermes`: copy the Hermes plugin into a Hermes home as its context engine, and select it."""
 
 from __future__ import annotations
 
@@ -13,10 +13,35 @@ from .drex import VERSION
 
 SOURCE = Path(__file__).resolve().parent
 
+# The Hermes plugin: its engine and the core it runs. Not the other hosts' adapters, the environment reader they
+# share (`env.py`) or this installer: in Hermes every setting comes from the active profile. The repository's
+# `hermes/` folder, which Hermes's plugin catalog installs, holds the same files.
+HERMES_FILES = (
+    "chat.py",
+    "compact.py",
+    "drex.py",
+    "hermes.py",
+    "messages.py",
+    "plugin.yaml",
+    "prune.py",
+    "recall.py",
+    "session.py",
+)
+HERMES_INIT = '''"""Drexpactor, Hermes Agent's context engine by Drex: see `hermes.py`."""
+
+from .hermes import register
+
+__all__ = ["register"]
+'''
+
+
+def hermes_plugin() -> dict[str, bytes]:
+    """The Hermes plugin's files, by name."""
+    return {"__init__.py": HERMES_INIT.encode(), **{name: (SOURCE / name).read_bytes() for name in HERMES_FILES}}
+
 
 def _tree(root: Path) -> dict[str, bytes]:
-    """The plugin as Hermes loads it: the package's Python files and its manifest, `plugin.yaml`, which Hermes's
-    plugin catalog installs from the repository too."""
+    """An installed plugin's files, as `hermes_plugin` names them."""
     return {p.name: p.read_bytes() for p in sorted([*root.glob("*.py"), *root.glob("plugin.yaml")])}
 
 
@@ -27,7 +52,7 @@ def install_hermes(home: Path, force: bool, select: bool) -> int:
             file=sys.stderr,
         )
         return 1
-    files = _tree(SOURCE)
+    files = hermes_plugin()
     dest = home / "plugins" / "drexpactor"
     if dest.is_symlink() or (dest.exists() and not dest.is_dir()):
         print(f"{dest} exists and is not a plain directory; remove it by hand and run again.", file=sys.stderr)

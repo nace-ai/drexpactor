@@ -52,10 +52,9 @@ def test_a_refused_request_is_not_asked_again(server) -> None:
     assert len(seen) == 1
 
 
-def test_the_archive_is_for_its_owner_only(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("DREXPACTOR_HOME", str(tmp_path / "home"))
-    path = write_archive("a/b c", [Message("user", "secret")])
-    assert path == tmp_path / "home" / "archives" / "a_b_c.txt"
+def test_the_archive_is_for_its_owner_only(tmp_path) -> None:
+    path = write_archive(tmp_path / "archives", "a/b c", [Message("user", "secret")])
+    assert path == tmp_path / "archives" / "a_b_c.txt"
     assert path.read_text() == "[user u1] secret\n"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700

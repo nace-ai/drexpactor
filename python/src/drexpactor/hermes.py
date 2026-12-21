@@ -1,19 +1,22 @@
 """Drexpactor as Hermes Agent's context engine. When the context fills, Drex's cut of the session takes the place of
 the earlier turns, and `recall` brings back what was cut. Without `DREX_API_KEY`, or when Drex cannot be reached,
-Hermes's own compressor runs. This module is only loaded inside Hermes: it builds on Hermes's `ContextEngine`."""
+Hermes's own compressor runs. This module is only loaded inside Hermes: it builds on Hermes's `ContextEngine`, and
+reads its settings and keeps its files in the active Hermes profile."""
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from agent.context_engine import ContextEngine
+from agent.secret_scope import get_secret
+from hermes_constants import get_hermes_home
 
-from .chat import NOTHING, RECALL, at, carry, from_chat, keep_share, restore, save, seen
+from .chat import AT, KEEP, NOTHING, RECALL, carry, from_chat, restore, save, seen, setting
 from .compact import TAIL_SHARE, compact, preface, write_archive
 from .drex import Drex
 from .prune import newest
@@ -24,14 +27,35 @@ logger = logging.getLogger(__name__)
 _HOW = "call the recall tool with a plain question, and it returns the passages that answer it."
 
 
+def register(ctx: Any) -> None:
+    ctx.register_context_engine(DrexpactorEngine())
+
+
 def _secret(name: str) -> str | None:
-    """A setting from the active Hermes profile. Hermes's gateway can serve several profiles from one process, so a
-    key is read through Hermes, never straight from the environment, which could hold another profile's."""
-    try:
-        from agent.secret_scope import get_secret
-    except ImportError:  # a Hermes from before profile-scoped secrets
-        return os.environ.get(name)
+    """A setting from the active Hermes profile: its `.env`, or the environment Hermes was started with when it serves
+    one profile. Hermes's gateway can serve several profiles from one process, so nothing is read straight from the
+    environment, which could hold another profile's. Raises when Hermes refuses: profiles multiplexed with no scope."""
     return get_secret(name)
+
+
+def _number(name: str, fallback: float) -> float:
+    try:
+        return setting(_secret(name), fallback)
+    except Exception:  # no profile scope: the default, not another profile's setting
+        return fallback
+
+
+def _keep_share() -> float:
+    return _number("DREXPACTOR_KEEP", KEEP)
+
+
+def _at() -> float:
+    return _number("DREXPACTOR_AT", AT)
+
+
+def _home() -> Path:
+    """The active profile's folder for Drexpactor: each profile keeps its own sessions' archives and cuts."""
+    return get_hermes_home() / "drexpactor"
 
 
 def _drex() -> Drex | None:
@@ -44,8 +68,8 @@ def _drex() -> Drex | None:
 
 
 class DrexpactorEngine(ContextEngine):
-    """The cut replaces Hermes's earlier turns, so what it replaced is kept in `DREXPACTOR_HOME/hermes/`, named as
-    the archive the cut points to: the next compaction and `recall` read the whole session again, as in pi."""
+    """The cut replaces Hermes's earlier turns, so what it replaced is kept in the profile's `drexpactor/cuts/`, named
+    as the archive the cut points to: the next compaction and `recall` read the whole session again, as in pi."""
 
     def __init__(self) -> None:
         self.session_id = ""
@@ -90,8 +114,8 @@ class DrexpactorEngine(ContextEngine):
         api_mode: str = "",
     ) -> None:
         super().update_model(model, context_length, base_url, api_key, provider, api_mode)
-        if at():
-            self.threshold_tokens = min(self.threshold_tokens, int(at()))
+        if _at():
+            self.threshold_tokens = min(self.threshold_tokens, int(_at()))
         self._model = {
             "model": model,
             "context_length": context_length,
@@ -104,7 +128,7 @@ class DrexpactorEngine(ContextEngine):
 
     def _budget(self) -> float:
         window = self.context_length or 200_000
-        return keep_share() * (min(window, at()) if at() else window)
+        return _keep_share() * (min(window, _at()) if _at() else window)
 
     def should_compress(self, prompt_tokens: int | None = None) -> bool:
         tokens = self.last_prompt_tokens if prompt_tokens is None else prompt_tokens
@@ -159,7 +183,7 @@ class DrexpactorEngine(ContextEngine):
         self, convo: list[dict[str, Any]]
     ) -> tuple[str, list[dict[str, Any]], dict[str, tuple[float, float]] | None]:
         """The session's name, its messages with an earlier cut put back as the messages it replaced, and that cut."""
-        stem, whole, prior, _, _ = restore(convo, "hermes")
+        stem, whole, prior, _, _ = restore(convo, _home() / "cuts")
         return stem or self.session_id or uuid.uuid4().hex, whole, prior
 
     def _cut(self, messages: list[dict[str, Any]], drex: Any) -> list[dict[str, Any]]:
@@ -176,7 +200,7 @@ class DrexpactorEngine(ContextEngine):
         if tail_from == 0:
             raise ValueError("there is nothing before the newest turns to cut")
         r = compact(msgs, drex, budget, tail_from=tail_from, prior=prior)
-        archive = write_archive(stem, msgs)
+        archive = write_archive(_home() / "archives", stem, msgs)
         text = preface(archive, _HOW) + f"\n\n<session>\n{r.head}\n</session>"
         first = where[tail_from] if tail_from < len(msgs) else len(whole)
         tail = list(whole[first:])
@@ -184,7 +208,7 @@ class DrexpactorEngine(ContextEngine):
             tail[0] = carry(tail[0], text)
         else:
             tail.insert(0, {"role": "user", "content": text})
-        save("hermes", archive.stem, text, whole[:first], r.cut)
+        save(_home() / "cuts", archive.stem, text, whole[:first], r.cut)
         self.compression_count += 1
         self._cut_pending = True
         logger.info(
@@ -213,7 +237,7 @@ class DrexpactorEngine(ContextEngine):
         live = [m for m in kwargs.get("messages") or [] if isinstance(m, dict) and m.get("role") != "system"]
         stem, whole, _ = self._whole(live)
         msgs, _ = from_chat(whole)
-        write_archive(stem, msgs)
+        write_archive(_home() / "archives", stem, msgs)
         # What the model has in front of it: nothing in it is returned again.
         have = seen(live)
         try:

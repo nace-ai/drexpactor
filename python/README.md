@@ -18,13 +18,18 @@ uvx drexpactor install hermes
 export DREX_API_KEY=...   # or the line DREX_API_KEY=... in ~/.hermes/.env
 ```
 
-The installer copies Drexpactor into `~/.hermes/plugins/drexpactor` and runs
-`hermes config set context.engine drexpactor`. Use `--hermes-home PATH` for another Hermes home, and
-`hermes config set context.engine compressor` to go back.
+The installer copies Drexpactor's Hermes plugin into `~/.hermes/plugins/drexpactor` and runs
+`hermes config set context.engine drexpactor`. Use `--hermes-home PATH` for another Hermes home, `--force` to replace
+an earlier version, and `hermes config set context.engine compressor` to go back. The plugin is the engine and the
+core it runs, without the other agents' adapters or this installer: the same files as the repository's
+[hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, whose README says what is sent to Drex and
+what is kept on disk.
 
 In Hermes, Drexpactor compacts once the prompt reaches 180K tokens or Hermes's share of the window, whichever comes
 first. The cut takes the place of the earlier turns, and the agent gets a `recall` tool. Without a key, or while
-Drex cannot be reached, Hermes's own compressor runs.
+Drex cannot be reached, Hermes's own compressor runs. Every setting (`DREX_API_KEY`, `DREX_BASE_URL`,
+`DREXPACTOR_AT`, `DREXPACTOR_KEEP`) is read from the active Hermes profile, and each profile keeps its own archives,
+in its `drexpactor/` folder.
 
 ## mini-swe-agent
 

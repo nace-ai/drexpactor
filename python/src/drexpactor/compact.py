@@ -1,5 +1,6 @@
 """The compaction every host adapter runs: Drex's cut with the settings the held-out runs used, the uncut session
-written to an archive file, and what was decided kept for the next compaction. The port of `src/compact.ts`."""
+written to an archive file, and what was decided kept for the next compaction. The port of `src/compact.ts`. It reads
+no setting itself: each host passes its folders and its Drex client."""
 
 from __future__ import annotations
 
@@ -9,7 +10,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .drex import Drex
 from .messages import Message
 from .prune import Asks, prune
 from .session import read_session
@@ -32,33 +32,23 @@ class Compacted:
     stats: dict[str, float]
 
 
-def home() -> Path:
-    """Where Drexpactor keeps a session's archive and state, whatever the agent."""
-    return Path(os.environ.get("DREXPACTOR_HOME") or Path.home() / ".drexpactor")
-
-
-def archive_path(session: str) -> Path:
-    return home() / "archives" / (re.sub(r"[^\w.-]", "_", session, flags=re.ASCII) + ".txt")
+def archive_path(folder: Path, session: str) -> Path:
+    return folder / (re.sub(r"[^\w.-]", "_", session, flags=re.ASCII) + ".txt")
 
 
 def keep(path: Path, text: str) -> None:
-    """A file under `home()`, for its owner only: a session can hold secrets, and this is a second copy of it."""
+    """A file for its owner only: a session can hold secrets, and this is a second copy of it."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
 
 
-def write_archive(session: str, messages: list[Message]) -> Path:
-    """The whole session, uncut, as the file the notes point into; returns its path."""
-    path = archive_path(session)
+def write_archive(folder: Path, session: str, messages: list[Message]) -> Path:
+    """The whole session, uncut, as the file in `folder` the notes point into; returns its path."""
+    path = archive_path(folder, session)
     keep(path, read_session(messages, CHUNK).archive + "\n")
     return path
-
-
-def drex_from_env(agent: str) -> Drex | None:
-    key = os.environ.get("DREX_API_KEY")
-    return Drex(key, base_url=os.environ.get("DREX_BASE_URL"), agent=agent, attempts=3) if key else None
 
 
 def _round(x: float) -> float:

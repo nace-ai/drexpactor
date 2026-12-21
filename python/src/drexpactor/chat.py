@@ -1,14 +1,13 @@
-"""What the Python hosts share: their OpenAI chat-format messages, read for Drex, and the settings."""
+"""What the Python hosts share: their OpenAI chat-format messages, read for Drex, and the settings' defaults."""
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
 
-from .compact import home, keep, preface
+from .compact import keep, preface
 from .messages import Message, ToolCall
 
 IMAGE_CHARS = 4_500  # an image counted as 1,500 tokens
@@ -16,23 +15,20 @@ SEP = "\n\n"
 NOTHING = "The archive holds nothing more that answers these: what there is, is already in your context."
 
 
-def _number(name: str, fallback: float) -> float:
+# DREXPACTOR_KEEP: the share of the window the agent keeps after a compaction, the held-out runs' larger budget.
+KEEP = 0.35
+# DREXPACTOR_AT: context tokens at which Drexpactor compacts, as Drex reads about 260K tokens in one request. 0 leaves
+# it to the share of the window the agent compacts at.
+AT = 180_000
+
+
+def setting(raw: str | None, fallback: float) -> float:
+    """A number setting as the host read it: `fallback` when it is unset, not a number or negative."""
     try:
-        n = float(os.environ[name])
-    except (KeyError, ValueError):
+        n = float(raw or "")
+    except ValueError:
         return fallback
     return n if n >= 0 else fallback
-
-
-def keep_share() -> float:
-    """The share of the window the agent keeps after a compaction: the held-out runs' larger budget."""
-    return _number("DREXPACTOR_KEEP", 0.35)
-
-
-def at() -> float:
-    """Context tokens at which Drexpactor compacts: Drex reads about 260K tokens in one request. 0 leaves it to the
-    share of the window the agent compacts at."""
-    return _number("DREXPACTOR_AT", 180_000)
 
 
 def _parts(content: Any) -> list[dict[str, Any]]:
@@ -157,8 +153,8 @@ RECALL = {
 }
 
 
-def _state_path(folder: str, stem: str) -> Path:
-    return home() / folder / f"{stem}.json"
+def _state_path(folder: Path, stem: str) -> Path:
+    return folder / f"{stem}.json"
 
 
 def _uncarry(m: dict[str, Any], text: str) -> list[dict[str, Any]] | None:
@@ -176,12 +172,11 @@ def _uncarry(m: dict[str, Any], text: str) -> list[dict[str, Any]] | None:
 
 
 def restore(
-    convo: list[dict[str, Any]], folder: str
+    convo: list[dict[str, Any]], folder: Path
 ) -> tuple[str, list[dict[str, Any]], dict[str, tuple[float, float]] | None, int, int]:
-    """A host whose cut replaces the earlier turns keeps what it replaced in `DREXPACTOR_HOME/<folder>/`, named as
-    the archive the cut points to. This gives the session's name, its messages with the cut put back as the messages
-    it replaced, that cut, and where it was: `convo[i]` stood for `whole[i : i + n]`. With no cut, the name is "" and
-    `i` is -1."""
+    """A host whose cut replaces the earlier turns keeps what it replaced in `folder`, named as the archive the cut
+    points to. This gives the session's name, its messages with the cut put back as the messages it replaced, that
+    cut, and where it was: `convo[i]` stood for `whole[i : i + n]`. With no cut, the name is "" and `i` is -1."""
     for i, m in enumerate(convo):
         if m.get("role") != "user" or not text_of(m.get("content")).startswith(_OPENING):
             continue
@@ -199,7 +194,7 @@ def restore(
     return "", list(convo), None, -1, 0
 
 
-def save(folder: str, stem: str, text: str, before: list[dict[str, Any]], cut: dict[str, Any]) -> None:
+def save(folder: Path, stem: str, text: str, before: list[dict[str, Any]], cut: dict[str, Any]) -> None:
     """What `restore` reads: the cut `text`, the messages it replaced, and what Drex judged."""
     state = {"text": text, "before": before, "cut": cut}
     keep(_state_path(folder, stem), json.dumps(state, ensure_ascii=False, default=str))

@@ -28,8 +28,9 @@ from openhands.sdk.llm import LLM
 from openhands.sdk.tool import Action, Observation, ToolAnnotations, ToolDefinition, ToolExecutor, register_tool
 from pydantic import Field, PrivateAttr
 
-from .chat import NOTHING, RECALL, at, from_chat, keep_share, restore, save, seen, text_of
-from .compact import TAIL_SHARE, compact, drex_from_env, preface, write_archive
+from .chat import NOTHING, RECALL, from_chat, restore, save, seen, text_of
+from .compact import TAIL_SHARE, compact, preface, write_archive
+from .env import at, drex_from_env, home, keep_share
 from .messages import tokens
 from .prune import newest
 from .recall import recall
@@ -106,7 +107,7 @@ class DrexpactorCondenser(PipelinableCondenserBase):
         return view
 
     def _cut(self, view: View, rows: list[dict[str, Any]], k: int, budget: float, drex: Any) -> Condensation | None:
-        stem, whole, prior, i, n = restore(rows[k:], AGENT)
+        stem, whole, prior, i, n = restore(rows[k:], home() / AGENT)
         msgs, where = from_chat(whole)
         live = i + n if i >= 0 else 0  # the first message of `whole` still in the view after an earlier cut
 
@@ -124,9 +125,9 @@ class DrexpactorCondenser(PipelinableCondenserBase):
         w = t - k if i < 0 or t - k <= i else t - k + n - 1
         start = bisect.bisect_left(where, w)
         r = compact(msgs, drex, budget, tail_from=start, prior=prior)
-        archive = write_archive(stem or f"{AGENT}-{uuid.uuid4().hex[:12]}", msgs)
+        archive = write_archive(home() / "archives", stem or f"{AGENT}-{uuid.uuid4().hex[:12]}", msgs)
         text = preface(archive, _HOW) + f"\n\n<session>\n{r.head}\n</session>"
-        save(AGENT, archive.stem, text, whole[:w], r.cut)
+        save(home() / AGENT, archive.stem, text, whole[:w], r.cut)
         self._floor = (
             sum(len(text_of(x.get("content"))) / 3 for x in rows[:k]) + len(text) / 3 + sum(map(tokens, msgs[start:]))
         )
@@ -168,11 +169,11 @@ class _Recall(ToolExecutor[RecallAction, RecallObservation]):
             return RecallObservation.from_text("questions: give one to ten plain questions.", is_error=True)
         rows = _rows(conversation.state.view.events)
         live = rows[_system(rows) :]
-        stem, whole, _, i, _ = restore(live, AGENT)
+        stem, whole, _, i, _ = restore(live, home() / AGENT)
         if i < 0:
             return RecallObservation.from_text(NOTHING)  # nothing was cut: it is all in context
         msgs, _ = from_chat(whole)
-        write_archive(stem, msgs)
+        write_archive(home() / "archives", stem, msgs)
         try:
             # What the model has in front of it: nothing in it is returned again.
             r = recall(msgs, drex, questions, budget=min(10_000, 1000 * len(questions)), have=seen(live))
