@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import re
 import stat
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -50,6 +54,49 @@ def test_a_refused_request_is_not_asked_again(server) -> None:
     with pytest.raises(DrexError, match="Drex 400: busy"):
         Drex("k", base_url=url).ask("state", {"q": question()})
     assert len(seen) == 1
+
+
+@contextmanager
+def serve(answer) -> Iterator[str]:
+    """An HTTP server that hands every request, whatever its method, to `answer`; yields its URL."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers.get("content-length") or 0))  # unread, closing resets the connection
+            answer(self)
+
+        do_GET = do_POST
+
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    finally:
+        httpd.shutdown()
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_a_redirect_is_refused_so_the_key_reaches_no_other_server(code) -> None:
+    reached: list[str | None] = []
+
+    def elsewhere(h: BaseHTTPRequestHandler) -> None:
+        reached.append(h.headers.get("authorization"))
+        h.send_response(200)
+        h.end_headers()
+
+    with serve(elsewhere) as other:
+
+        def redirect(h: BaseHTTPRequestHandler) -> None:
+            h.send_response(code)
+            h.send_header("location", other + "/v1/systemone")
+            h.end_headers()
+
+        with serve(redirect) as url, pytest.raises(DrexError, match=f"Drex {code}"):
+            Drex("nace_sk_secret", base_url=url, attempts=1).ask("state", {"q": question()})
+    assert reached == []
 
 
 def test_the_archive_is_for_its_owner_only(tmp_path) -> None:

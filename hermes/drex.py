@@ -15,7 +15,7 @@ from typing import Any, TypeVar
 
 # The package's version, which the build reads from here: an agent with its own Python, such as Hermes, runs a copy
 # of the package that no installer has recorded.
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 # Who asks, as Drex's traffic page records it: the package's name and version, the same name the npm package sends.
 CLIENT = f"drexpactor/{VERSION}"
 MAX_QUESTIONS = 512
@@ -60,10 +60,21 @@ class DrexError(Exception):
 Post = Callable[[str, dict[str, str], bytes], tuple[int, dict[str, str], str]]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib follows a redirect with the `Authorization` header, to any host, so the key would go wherever it points.
+    Drex's API never redirects: a redirect comes back as its own status, which fails the request."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _post(url: str, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], str]:
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=70) as r:
+        with _OPENER.open(request, timeout=70) as r:
             return r.status, dict(r.headers), r.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), e.read().decode(errors="replace")
