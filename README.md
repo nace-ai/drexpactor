@@ -209,7 +209,7 @@ are kept until you delete them; delete the folder whenever you like.
   Responses API (`litellm_response`, `openrouter_response`, `portkey_response`) are sent the whole session.
 - **In OpenHands, without a `fallback` condenser**, a context that overflows while Drex cannot be reached stops the
   agent, as it would with no condenser.
-- **Tried on macOS and Linux only.** It has not been run on Windows.
+- **Run in agents on macOS and Linux only.** On Windows its tests pass, but it has not yet run inside an agent there.
 
 ## Development
 
