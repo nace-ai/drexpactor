@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-23
+
+- OpenCode 2: the plugin loads there, and Drex's cut is OpenCode's compaction, so OpenCode writes no summary. OpenCode
+  keeps the newest turns beside it, and `recall` brings back what was cut. The same package still runs on OpenCode 1.
+- The tests run on Windows too.
+
 ## [0.3.1] - 2026-12-17
 
 - pi.dev: the package's page shows the README's hero and a recording of a live compaction in pi, starting as Drex
