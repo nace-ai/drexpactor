@@ -4,6 +4,7 @@
 </picture></a>
 
 <p>
+  <a href="https://pi.dev/packages/@nace-ai/drexpactor"><img src="https://img.shields.io/npm/dm/%40nace-ai%2Fdrexpactor?label=pi.dev" alt="On pi.dev, with its downloads a month"></a>
   <a href="https://github.com/nace-ai/drexpactor/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/tests-GitHub_Actions-2088FF" alt="Tests"></a>
   <a href="https://github.com/nace-ai/drexpactor/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="https://discord.com/invite/nace-ai"><img src="https://img.shields.io/badge/Discord-join_the_chat-5865F2?logo=discord&logoColor=white" alt="Nace on Discord"></a>
@@ -50,7 +51,7 @@ export DREX_API_KEY=...   # in the shell your agent starts from
 
 Then, for your agent:
 
-**pi**
+**pi** ([on pi.dev](https://pi.dev/packages/@nace-ai/drexpactor))
 
 ```sh
 pi install npm:@nace-ai/drexpactor
