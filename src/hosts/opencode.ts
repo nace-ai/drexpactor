@@ -10,6 +10,32 @@ export interface OpencodeSession {
   at: number[];
 }
 
+/** OpenCode 2's messages, as its hooks see them: model messages of `text`, `media`, `tool-call` and `tool-result`
+ * parts, a tool's results in a `tool` message of their own. `at` is the index of each one's OpenCode message. */
+export function fromOpencode2(msgs: { role: string; content: any[] }[]): OpencodeSession {
+  const messages: Message[] = [];
+  const at: number[] = [];
+  const add = (n: number, m: Message) => void (messages.push(m), at.push(n));
+  const textOf = (parts: any[]) => parts.filter((p) => p.type === 'text' && p.text).map((p) => p.text).join('\n');
+  msgs.forEach(({ role, content }, n) => {
+    const text = textOf(content);
+    if (role === 'user') {
+      const images = content.filter((p) => p.type === 'media' && String(p.media?.source?.mediaType ?? '').startsWith('image/')).length * IMAGE_CHARS;
+      if (text.trim()) add(n, { role: 'user', text, own: !text.startsWith('<conversation-checkpoint>'), imageChars: images });
+    } else if (role === 'assistant') {
+      const calls: ToolCall[] = content.filter((p) => p.type === 'tool-call').map((p) => ({ id: p.id, name: p.name, args: p.input ?? {} }));
+      if (text.trim() || calls.length) add(n, { role: 'assistant', text, calls });
+    } else if (role === 'tool') {
+      for (const p of content.filter((p) => p.type === 'tool-result')) {
+        const r = p.result ?? {};
+        const value = r.type === 'content' ? textOf(r.value ?? []) : typeof r.value === 'string' ? r.value : JSON.stringify(r.value ?? '');
+        add(n, { role: 'tool', callId: p.id, name: p.name, text: value, error: r.type === 'error' });
+      }
+    }
+  });
+  return { messages, at };
+}
+
 /** What the model is sent of each message, as OpenCode's `toModelMessages` builds it: reasoning and step markers
  * are left out, a pruned output is its placeholder, and a call still running is not sent at all. */
 export function fromOpencode(msgs: { info: any; parts: any[] }[]): OpencodeSession {

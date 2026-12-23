@@ -1,4 +1,4 @@
-/** Drexpactor for OpenCode. OpenCode lets a plugin change the messages before each model call, though not write its
+/** Drexpactor for OpenCode 1. OpenCode 1 lets a plugin change the messages before each model call, though not write its
  * compaction, so the cut is made there: once the context nears `DREXPACTOR_AT`, Drex cuts the session before its
  * newest turns, and from then on every call sends that cut in their place. What OpenCode stores is not changed.
  * `recall` brings back what was cut. Without `DREX_API_KEY`, or when Drex cannot be reached, OpenCode compacts as it
@@ -15,11 +15,19 @@ const number = (name: string, fallback: number): number => {
   const n = Number(process.env[name]);
   return process.env[name] !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
 };
-const KEEP = () => number('DREXPACTOR_KEEP', 0.35);
-const AT = () => number('DREXPACTOR_AT', 180_000);
+export const KEEP = () => number('DREXPACTOR_KEEP', 0.35);
+export const AT = () => number('DREXPACTOR_AT', 180_000);
 /** OpenCode compacts by itself once the last request comes near its window less the reply; the cut comes first. */
 const BEFORE_OPENCODE = 0.7;
 const MARK = 'drexpactor';
+/** The recall tool as the agent is told of it, in OpenCode 1 and 2 alike. */
+export const RECALL = {
+  description:
+    'Ask the session archive. After a compaction, parts of the earlier session are cut from your context and a note marks each cut. ' +
+    'recall takes what you need to know as plain questions and returns the passages of the earlier session that hold the answers, with their archive lines. ' +
+    'When your context has cut notes ("… omitted …; archive L…") and you need an exact name, value, piece of code or output from before them, call recall with the question before reading files again or guessing.',
+  questions: 'Each thing you need to know, as a plain question.',
+};
 
 /** A session's cut: `text` is sent in place of every message before `upTo`. `n` is how many messages the session
  * had then: the next cut waits until those after them add up to a quarter of the budget. Until then a session still
@@ -112,11 +120,8 @@ export function server(input: any, tool: any) {
 
     tool: {
       recall: tool({
-        description:
-          'Ask the session archive. After a compaction, parts of the earlier session are cut from your context and a note marks each cut. ' +
-          'recall takes what you need to know as plain questions and returns the passages of the earlier session that hold the answers, with their archive lines. ' +
-          'When your context has cut notes ("… omitted …; archive L…") and you need an exact name, value, piece of code or output from before them, call recall with the question before reading files again or guessing.',
-        args: { questions: tool.schema.array(tool.schema.string()).min(1).max(10).describe('Each thing you need to know, as a plain question.') },
+        description: RECALL.description,
+        args: { questions: tool.schema.array(tool.schema.string()).min(1).max(10).describe(RECALL.questions) },
         async execute(args: { questions: string[] }, ctx: { sessionID: string }) {
           const drex = drexFromEnv('opencode');
           if (!drex) throw new Error('DREX_API_KEY is not set. Read the archive file named in the compaction note by line number.');

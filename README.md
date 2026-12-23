@@ -56,10 +56,11 @@ Then, for your agent:
 pi install npm:@nace-ai/drexpactor
 ```
 
-**OpenCode**: add the plugin to `opencode.json` (yours is `~/.config/opencode/opencode.json`, or one in your project)
+**OpenCode 2**: add the plugin, or list it in `opencode.json` (yours is `~/.config/opencode/opencode.json`, or one in
+your project) as `{ "plugins": ["@nace-ai/drexpactor"] }`. **OpenCode 1** lists it as `{ "plugin": ["@nace-ai/drexpactor"] }`.
 
-```json
-{ "plugin": ["@nace-ai/drexpactor"] }
+```sh
+opencode plugin add @nace-ai/drexpactor
 ```
 
 **Hermes Agent**: this copies Drexpactor's Hermes plugin, the repository's
@@ -141,7 +142,8 @@ request, so the state here is the session itself, outputs included, and the ques
 
 A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
 turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that; in OpenCode, mini-swe-agent and OpenHands it also compacts by 70% of the window. If Drex
+are larger than that; in OpenCode 1, mini-swe-agent and OpenHands it also compacts by 70% of the window. OpenCode 2
+compacts when its own `compaction` settings say, and Drexpactor writes that compaction. If Drex
 cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given as
 `DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
 
@@ -181,7 +183,7 @@ agent still holds is not returned again.
 | --- | --- | --- |
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
 | `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In OpenCode, mini-swe-agent and OpenHands it also compacts by 70% of the model's window. |
+| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In OpenCode 1, mini-swe-agent and OpenHands it also compacts by 70% of the model's window. In OpenCode 2 the moment is OpenCode's, and this only caps how much a compaction keeps. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. Hermes keeps them in the profile's `drexpactor/` folder instead. |
 
 ## The bill, and what leaves your machine
@@ -197,15 +199,17 @@ are kept until you delete them; delete the folder whenever you like.
 
 - **A session longer than one Drex request** (262K tokens) is read in consecutive stretches, each judged without
   the others.
-- **In OpenCode, `/compact` runs OpenCode's own compaction.** Drexpactor cuts what each request sends, and
+- **In OpenCode 1, `/compact` runs OpenCode's own compaction.** Drexpactor cuts what each request sends, and
   OpenCode's own copy of the session stays whole.
+- **In OpenCode 2, the newest turns kept beside the cut are sent as text,** with long outputs shortened, as OpenCode
+  sends them after its own compaction.
 - **In Hermes, the `compression` settings apply to Hermes's own compressor only**, the one that runs without a key
   or while Drex cannot be reached. Drexpactor reads the settings above.
 - **In mini-swe-agent, `recall` is a command given on its own**, `recall "<question>"`, and models on the
   Responses API (`litellm_response`, `openrouter_response`, `portkey_response`) are sent the whole session.
 - **In OpenHands, without a `fallback` condenser**, a context that overflows while Drex cannot be reached stops the
   agent, as it would with no condenser.
-- **Tried on macOS and Linux only.** It has not been run on Windows.
+- **Run in agents on macOS and Linux only.** On Windows its tests pass, but it has not yet run inside an agent there.
 
 ## Development
 
