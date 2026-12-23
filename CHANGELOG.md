@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.1] - 2026-12-23
+
+- OpenCode 2: when the session already fits, as on an early `/compact`, Drexpactor leaves the compaction to OpenCode.
+  It used to hand the session back whole, and OpenCode compacted again at once.
+
 ## [0.4.0] - 2026-12-23
 
 - OpenCode 2: the plugin loads there, and Drex's cut is OpenCode's compaction, so OpenCode writes no summary. OpenCode
