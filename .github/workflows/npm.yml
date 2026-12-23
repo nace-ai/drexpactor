@@ -19,5 +19,6 @@ jobs:
         with:
           node-version: 24 # npm 11.5.1 or later publishes through trusted publishing
       - run: test "npm-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm ci # pi-tui, for the tests of pi's view
       - run: npm test
       - run: npm publish
