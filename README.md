@@ -243,3 +243,7 @@ For questions or support, reach out in the Nace Discord: https://discord.com/inv
 ## License
 
 [MIT](https://github.com/nace-ai/drexpactor/blob/main/LICENSE)
+
+---
+
+[![GitHub stars for Drexpactor](https://img.shields.io/github/stars/nace-ai/drexpactor?style=for-the-badge&logo=github&label=GitHub%20stars&color=187557)](https://github.com/nace-ai/drexpactor/stargazers)
