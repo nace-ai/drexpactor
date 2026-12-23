@@ -244,6 +244,11 @@ For questions or support, reach out in the Nace Discord: https://discord.com/inv
 
 [MIT](https://github.com/nace-ai/drexpactor/blob/main/LICENSE)
 
----
+## Star History
 
-[![GitHub stars for Drexpactor](https://img.shields.io/github/stars/nace-ai/drexpactor?style=for-the-badge&logo=github&label=GitHub%20stars&color=187557)](https://github.com/nace-ai/drexpactor/stargazers)
+<a href="https://www.star-history.com/?repos=nace-ai%2Fdrexpactor&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=nace-ai/drexpactor&amp;type=date&amp;legend=top-left&amp;theme=dark">
+    <img alt="Drexpactor GitHub stars over time" src="https://api.star-history.com/chart?repos=nace-ai/drexpactor&amp;type=date&amp;legend=top-left">
+  </picture>
+</a>
