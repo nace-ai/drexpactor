@@ -77,6 +77,8 @@ export async function setup(ctx: any) {
     if (!u.messages.length) return;
     try {
       const r = await compact(u.messages, drex, { budget, tailFrom, prior: u.saved?.cut });
+      // A session that already fits would come back whole, and OpenCode would compact again at once.
+      if (!r.stats.cut) return say('the session fits as it is, nothing to cut; OpenCode compacts as it does');
       const archive = writeArchive(e.sessionID, u.messages);
       const text =
         preface(archive, 'call the recall tool with a plain question, and it returns the passages that answer it.') + `\n\n<session>\n${r.head}\n</session>`;

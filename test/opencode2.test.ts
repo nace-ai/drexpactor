@@ -96,6 +96,15 @@ test('OpenCode 2: right after a turn of large outputs, nothing is kept beside th
   assert.match(e.result.summary, /LIVE line 59/);
 });
 
+test('OpenCode 2: a session that fits as it is is left to OpenCode, which would otherwise compact again at once', async () => {
+  process.env.DREXPACTOR_HOME = mkdtempSync(join(tmpdir(), 'drexpactor-'));
+  const { ctx, hooks } = host();
+  await plugin.setup(ctx);
+  const e: any = compaction([user('msg_01', 'Fix the failing test.'), calls('msg_02', 'Which one?'), user('msg_03', 'The parser one.')]);
+  await hooks.compaction(e);
+  assert.equal(e.result, undefined);
+});
+
 test('OpenCode 2: before any cut, recall says so; without a key OpenCode writes its own summary', async () => {
   process.env.DREXPACTOR_HOME = mkdtempSync(join(tmpdir(), 'drexpactor-'));
   const { ctx, hooks, tools } = host();
