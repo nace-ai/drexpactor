@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1] - 2026-12-24
+
+- OpenCode 2: `recall` is on the model's own tool list, beside `read` and `grep`. It was only inside Code Mode's
+  `execute`, where the model had to look it up first.
+- README: Drex Max v2.5 is the #1 decision model on the Artificial Analysis Decision Index. The same in the Python
+  package's README, 0.3.1.
+
 ## [0.5.0] - 2026-12-23
 
 When Drexpactor compacts is unchanged unless you set a percentage.

@@ -95,6 +95,8 @@ export async function setup(ctx: any) {
   await ctx.tool.transform((tools: any) =>
     tools.add({
       name: 'recall',
+      // Beside read and grep on the model's own tool list: inside Code Mode's `execute` it must be looked up first.
+      options: { codemode: false },
       description: RECALL.description,
       input: {
         type: 'object',
