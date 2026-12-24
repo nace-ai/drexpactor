@@ -73,6 +73,7 @@ test('OpenCode 2: the compaction is the cut, OpenCode keeps the newest turns, an
   // Later requests open with the checkpoint; recall still finds what the cut took out.
   const later = [checkpoint(cut), calls('msg_06', 'Fixing.', 'x3', 'read', { path: 'more.ts' }), result('x3', 'read', big('LIVE more')), calls('msg_07', 'Done.'), user('msg_08', 'Go on.')];
   hooks.context({ sessionID: 'ses_1', messages: later });
+  assert.equal(tools.recall.options.codemode, false);
   const r = await tools.recall.execute({ questions: ['What did dead.ts contain?'] }, { sessionID: 'ses_1' });
   assert.match(r.content, /DEAD line 0/);
 
