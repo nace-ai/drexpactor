@@ -20,8 +20,8 @@ When a coding agent fills its context, it writes itself a summary and carries on
 call, and whatever it left out is gone for good.
 
 **Drexpactor doesn't summarise. It bites.** It makes two decisions instead, both by
-[Drex](https://console.nace.ai/docs), Nace's decision model, a top-3 decision model in the world right now
-([Artificial Analysis](https://x.com/ArtificialAnlys/status/2132500597731676480)):
+[Drex](https://console.nace.ai/docs), Nace's decision model, the #1 decision model in the world right now: Drex Max
+v2.5 is first of 42 on the [Artificial Analysis Decision Index](https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index) (24 Dec 2026):
 
 - **What stays.** Drex reads the whole session in one request and judges every tool output, piece by piece: needed
   again, the gist is enough, or dead. The dead is eaten and the session is cut to the size you set. Nothing is
