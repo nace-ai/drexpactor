@@ -35,8 +35,11 @@ each one its own; a profile without a scope gets no key, and Hermes's own compre
 |---|---|---|
 | `DREX_API_KEY` | none | Your Drex key. |
 | `DREX_BASE_URL` | `https://console.nace.ai` | The Drex API the session and the key are sent to. |
-| `DREXPACTOR_AT` | `180000` | Context tokens at which Drexpactor compacts, when that is below Hermes's own threshold. `0` leaves it to Hermes. |
-| `DREXPACTOR_KEEP` | `0.35` | The share of the context window kept after a compaction. |
+| `DREXPACTOR_AT` | `180000` | When to compact, if that is below Hermes's own threshold: a token count like `300000`, or a percentage of the model's window like `40%`, which never compacts below 180000 tokens. `0` leaves it to Hermes. |
+| `DREXPACTOR_KEEP` | `0.35` | How much of the session a compaction keeps, as a share from 0 to 1 of the window or of `DREXPACTOR_AT`, whichever is smaller. The system prompt and tools come on top. |
+
+A value that cannot be used gets a warning in Hermes's log, and the default is used. The log also says what set off each
+compaction.
 
 ## What is sent to Drex
 

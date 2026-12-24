@@ -16,7 +16,7 @@ from agent.context_engine import ContextEngine
 from agent.secret_scope import get_secret
 from hermes_constants import get_hermes_home
 
-from .chat import AT, KEEP, NOTHING, RECALL, carry, from_chat, restore, save, seen, setting
+from .chat import NOTHING, RECALL, Limits, carry, from_chat, limits, reason, restore, save, seen
 from .compact import TAIL_SHARE, compact, preface, write_archive
 from .drex import Drex
 from .prune import newest
@@ -38,19 +38,15 @@ def _secret(name: str) -> str | None:
     return get_secret(name)
 
 
-def _number(name: str, fallback: float) -> float:
+def _setting(name: str) -> str | None:
     try:
-        return setting(_secret(name), fallback)
+        return _secret(name)
     except Exception:  # no profile scope: the default, not another profile's setting
-        return fallback
+        return None
 
 
-def _keep_share() -> float:
-    return _number("DREXPACTOR_KEEP", KEEP)
-
-
-def _at() -> float:
-    return _number("DREXPACTOR_AT", AT)
+def _limits(window: float) -> Limits:
+    return limits(_setting("DREXPACTOR_AT"), _setting("DREXPACTOR_KEEP"), window)
 
 
 def _home() -> Path:
@@ -78,6 +74,7 @@ class DrexpactorEngine(ContextEngine):
         self._host: Any = None
         self._floor = 0  # the prompt's tokens just after the last cut
         self._cut_pending = False
+        self._by = "Hermes's own limit"  # what sets the threshold
         self._not_before = 0.0  # after a failure, not again on every turn: Hermes's own compressor runs meanwhile
 
     @property
@@ -119,8 +116,12 @@ class DrexpactorEngine(ContextEngine):
         api_mode: str = "",
     ) -> None:
         super().update_model(model, context_length, base_url, api_key, provider, api_mode)
-        if _at():
-            self.threshold_tokens = min(self.threshold_tokens, int(_at()))
+        set_ = _limits(context_length or 200_000)
+        self._by = "Hermes's own limit"
+        if 0 < int(set_.at) <= self.threshold_tokens:
+            self.threshold_tokens, self._by = int(set_.at), set_.by
+        for wrong in set_.wrong:
+            logger.warning("drexpactor: %s", wrong)
         self._model = {
             "model": model,
             "context_length": context_length,
@@ -132,8 +133,7 @@ class DrexpactorEngine(ContextEngine):
         self._fallback = None
 
     def _budget(self) -> float:
-        window = self.context_length or 200_000
-        return _keep_share() * (min(window, _at()) if _at() else window)
+        return _limits(self.context_length or 200_000).budget
 
     def should_compress(self, prompt_tokens: int | None = None) -> bool:
         tokens = self.last_prompt_tokens if prompt_tokens is None else prompt_tokens
@@ -154,7 +154,10 @@ class DrexpactorEngine(ContextEngine):
         drex = _drex()
         if drex and time.monotonic() >= self._not_before:
             try:
-                return self._cut(messages, drex)
+                size = self.last_prompt_tokens if current_tokens is None else current_tokens
+                asked = not self.threshold_tokens or size < self.threshold_tokens
+                why = reason(size, self.context_length or 200_000, self._by)
+                return self._cut(messages, drex, "Compacted because Hermes asked for it" if asked else why)
             except Exception as e:
                 self._not_before = time.monotonic() + 300
                 logger.warning("drexpactor: %s; Hermes's own compaction runs instead, for the next 5 minutes", e)
@@ -195,7 +198,7 @@ class DrexpactorEngine(ContextEngine):
         stem, whole, prior, _, _ = restore(convo, _home() / "cuts")
         return stem or self.session_id or uuid.uuid4().hex, whole, prior
 
-    def _cut(self, messages: list[dict[str, Any]], drex: Any) -> list[dict[str, Any]]:
+    def _cut(self, messages: list[dict[str, Any]], drex: Any, why: str) -> list[dict[str, Any]]:
         k = 0
         while k < len(messages) and messages[k].get("role") == "system":
             k += 1
@@ -221,11 +224,12 @@ class DrexpactorEngine(ContextEngine):
         self.compression_count += 1
         self._cut_pending = True
         logger.info(
-            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f",
+            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f. %s",
             round(len(text) / 3000),
             r.stats["cut"],
             r.stats["seconds"],
             r.stats["drex_usd"],
+            why,
         )
         return messages[:k] + tail
 

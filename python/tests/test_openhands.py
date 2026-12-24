@@ -98,8 +98,9 @@ def drex(server, tmp_path, monkeypatch):
     return seen, fail
 
 
-def test_the_cut_replaces_the_earlier_events_and_recall_brings_them_back(drex, tmp_path) -> None:
+def test_the_cut_replaces_the_earlier_events_and_recall_brings_them_back(drex, tmp_path, caplog) -> None:
     seen, _ = drex
+    caplog.set_level("INFO", logger="drexpactor.openhands")
     steps = [
         step(1, call(1, "cat", path="dead.ts")),
         step(2, call(2, "cat", path="live.ts")),
@@ -114,6 +115,7 @@ def test_the_cut_replaces_the_earlier_events_and_recall_brings_them_back(drex, t
     assert view.events[0].__class__.__name__ == "SystemPromptEvent" and view.events[1].summary == cuts[0].summary
     dead = next(e for e in convo.state.events if getattr(e, "tool_call_id", "") == "c1" and hasattr(e, "observation"))
     assert dead.id in cuts[0].forgotten_event_ids and "DEAD line 5" not in cuts[0].summary
+    assert "(DREXPACTOR_AT=2200)" in caplog.text
     assert seen[0]["headers"]["x-nace-agent"] == "openhands"
     recalled = [e for e in convo.state.events if getattr(e, "tool_name", "") == "recall" and hasattr(e, "observation")]
     assert "DEAD line 0" in recalled[0].observation.text and len(seen) == 2

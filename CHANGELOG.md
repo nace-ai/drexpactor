@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0] - 2026-12-23
+
+When Drexpactor compacts is unchanged unless you set a percentage.
+
+- `DREXPACTOR_AT` also takes a percentage of the model's window, like `40%`. It never compacts below 180000 tokens.
+- Each compaction says what set it off: the context, its share of the window, and the setting or limit.
+- A `DREXPACTOR_AT` or `DREXPACTOR_KEEP` that cannot be used, like `300k`, gets a warning. It was ignored in silence.
+  A `DREXPACTOR_AT` between 0 and 1, which compacted after every turn, is now one of these.
+- README: when each agent compacts, and what `DREXPACTOR_KEEP` is a share of.
+- The same in the Python package, 0.3.0.
+
 ## [0.4.1] - 2026-12-23
 
 - OpenCode 2: when the session already fits, as on an early `/compact`, Drexpactor leaves the compaction to OpenCode.

@@ -3,7 +3,7 @@
  * it. It plays above the editor while Drex reads the session, stays in the chat as a card, and `/drexpactor` opens it
  * piece by piece (`browse.ts`). */
 import type { ExtensionContext, Theme, ThemeColor } from '@earendil-works/pi-coding-agent';
-import { truncateToWidth, visibleWidth, type Component, type TUI } from '@earendil-works/pi-tui';
+import { truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component, type TUI } from '@earendil-works/pi-tui';
 import { CHARS_PER_TOKEN } from '../src/messages.ts';
 import { shapeOf, type Judgement, type Piece, type Shape, type Verdict } from './judgement.ts';
 
@@ -216,7 +216,9 @@ export function pieceLine(p: Piece, width: number, paint: Paint, o: { selected?:
 
 /** The card the chat keeps after a compaction. Expanded, it lists the largest pieces kept and cut. */
 export function card(j: Judgement, expanded: boolean, width: number, paint: Paint, hint: string): string[] {
-  const lines = frame({ kind: 'done', j }, 0, width, paint);
+  const [head, ...rest] = frame({ kind: 'done', j }, 0, width, paint);
+  const why = j.why ? wrapTextWithAnsi(j.why, Math.max(1, width - 2)).map((line) => truncateToWidth(` ${paint.fg('dim', line)}`, width, '…')) : [];
+  const lines = [head, ...why, ...rest];
   if (!expanded) return j.pieces.length ? [...lines, truncateToWidth(` ${paint.fg('dim', hint)}`, width, '…')] : lines;
   const largest = (v: Verdict) => j.pieces.filter((p) => p.verdict === v).sort((a, b) => b.chars - a.chars).slice(0, 5);
   for (const [v, title] of [['kept', 'Kept, largest first'], ['cut', 'Cut, largest first']] as const) {

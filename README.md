@@ -134,18 +134,15 @@ request, so the state here is the session itself, outputs included, and the ques
 1. **The session.** Tool outputs and long tool inputs are split into pieces of about 2,000 characters. Your
    messages and the agent's own text stay.
 2. **Drex judges every piece**, all in one request: the agent needs it again, the gist is enough, or it is dead.
-3. **The cut.** The budget (35% of the window by default) is spent on pieces in the order Drex ranks them. What
+3. **The cut.** The budget (`DREXPACTOR_KEEP`, [below](#settings)) is spent on pieces in the order Drex ranks them. What
    makes it stays word for word, a gist piece keeps its first and last 300 characters, and the rest leaves a
    one-line note with its lines in the archive. Calls Drex finds dead go with their outputs. The cut session
    replaces the old turns, and the newest turns stay as they are.
 4. **recall.** Everything cut stays in an archive on your disk. The agent gets `recall`, a tool or a command: one
    to ten plain questions, answered with passages from the uncut session.
 
-A later compaction does not ask again about what an earlier one cut. Past 180K tokens Drexpactor compacts between
-turns without waiting for the window to fill, because one Drex request reads about 260K tokens and current windows
-are larger than that; in OpenCode 1, mini-swe-agent and OpenHands it also compacts by 70% of the window. OpenCode 2
-compacts when its own `compaction` settings say, and Drexpactor writes that compaction. If Drex
-cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given as
+A later compaction does not ask again about what an earlier one cut. When one runs is a [setting](#when-it-compacts).
+If Drex cannot be reached, the agent's own compaction runs: in OpenHands, the condenser given as
 `DrexpactorCondenser(fallback=...)`. mini-swe-agent, which has none, is sent the whole session.
 
 ### Watch it bite
@@ -183,9 +180,44 @@ agent still holds is not returned again.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `DREX_API_KEY` | | Your key. Without it the agent compacts as it always did. |
-| `DREXPACTOR_KEEP` | `0.35` | The share of the window the cut session may take. |
-| `DREXPACTOR_AT` | `180000` | Compact once the context reaches this many tokens. `0` leaves the moment to the agent. In OpenCode 1, mini-swe-agent and OpenHands it also compacts by 70% of the model's window. In OpenCode 2 the moment is OpenCode's, and this only caps how much a compaction keeps. |
+| `DREXPACTOR_AT` | `180000` | When to compact: a token count like `300000`, or a percentage of the model's window like `40%`. `0` leaves it to the agent. |
+| `DREXPACTOR_KEEP` | `0.35` | How much of the session a compaction keeps, as a share from 0 to 1 of the window or of `DREXPACTOR_AT`, whichever is smaller. |
 | `DREXPACTOR_HOME` | `~/.drexpactor` | Where archives are kept. Files are readable by you only. Hermes keeps them in the profile's `drexpactor/` folder instead. |
+| `DREX_BASE_URL` | `https://console.nace.ai` | The Drex API the session and the key are sent to. |
+
+They are read when the agent starts, so restart it after a change. A value that cannot be used, like `300k`, gets a
+warning, and the default is used. Percentages need version 0.5.0 on npm or 0.3.0 on PyPI; earlier ones ignore them.
+
+### When it compacts
+
+At `DREXPACTOR_AT` or at the agent's own limit, whichever comes first:
+
+| Agent | Its own limit |
+| --- | --- |
+| pi | the window less `compaction.reserveTokens`, 16384 by default |
+| OpenCode 1, mini-swe-agent, OpenHands | 70% of the window |
+| Hermes | its context engine's threshold |
+| OpenCode 2 | its `compaction` settings, always: `DREXPACTOR_AT` only limits how much is kept |
+
+So by default a model with a 200K window compacts in pi at 180K tokens, 90% full, and one with a 1M window also at
+180K, 18% full. The default is a token count because one Drex request reads about 260K tokens: up to there, all of the
+session is judged at once. On a large window, a higher `DREXPACTOR_AT` compacts less often; each model call then
+carries more context, and a session too long for one request is judged in parts.
+
+A percentage never compacts below 180000 tokens. On a small window the system prompt and tools alone could keep the
+context over it, and every turn would compact again. To compact earlier than that, give a token count.
+
+Each compaction says what set it off, in pi's chat, OpenCode's notice or log, or the Python agents' logs:
+
+```
+Compacted at 402K tokens, 40% of the 1M window (DREXPACTOR_AT=40%)
+```
+
+### How much it keeps
+
+By default 35% of 180K, so 63K tokens, on any window of 180K or more. That is what Drexpactor aims for in the session
+itself, newest turns included. The context after a compaction is larger: the system prompt and tools come on top, and
+your messages, the agent's own text and the last turn always stay.
 
 ## The bill, and what leaves your machine
 

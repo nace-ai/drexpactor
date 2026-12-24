@@ -15,7 +15,7 @@ from typing import Any, TypeVar
 
 # The package's version, which the build reads from here: an agent with its own Python, such as Hermes, runs a copy
 # of the package that no installer has recorded.
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 # Who asks, as Drex's traffic page records it: the package's name and version, the same name the npm package sends.
 CLIENT = f"drexpactor/{VERSION}"
 MAX_QUESTIONS = 512

@@ -33,6 +33,8 @@ export interface Judgement {
   seconds: number;
   usd: number;
   archive: string;
+  /** What set the compaction off, as a line to show; cards from before 0.5.0 have none. */
+  why?: string;
 }
 
 /** The session in characters: before its newest turns, and those turns. */

@@ -150,6 +150,17 @@ def turn(n: int, cmd: str) -> list[dict[str, Any]]:
     ]
 
 
+def test_the_log_says_why_it_compacted_and_what_setting_is_wrong(drex, caplog, monkeypatch) -> None:
+    caplog.set_level("INFO", logger="drexpactor.mini")
+    a, _, _ = agent("ls")
+    a.messages += [*turn(1, "cat dead.ts"), *turn(2, "cat live.ts"), *turn(3, "ls")]
+    a.step()
+    assert "(DREXPACTOR_AT=2200)" in caplog.text and "not valid" not in caplog.text
+    monkeypatch.setenv("DREXPACTOR_AT", "300k")
+    agent("ls")
+    assert 'DREXPACTOR_AT="300k" is not valid, so the default 180000 is used' in caplog.text
+
+
 def test_the_cut_rides_on_the_users_message_the_tail_starts_with(drex) -> None:
     a, model, _ = agent("ls")
     a.messages += [*turn(1, "cat dead.ts"), *turn(2, "cat live.ts"), {"role": "user", "content": "Now test."}]

@@ -205,7 +205,7 @@ def test_a_hermes_that_binds_a_host_gives_its_own_compressor(engine) -> None:
     assert e.compress(session()) == session()[-2:] and len(given) == 2
 
 
-def test_every_setting_comes_from_the_active_hermes_profile(engine, monkeypatch) -> None:
+def test_every_setting_comes_from_the_active_hermes_profile(engine, monkeypatch, caplog) -> None:
     e, seen, _, _ = engine
     profile = {"DREX_API_KEY": "profile-key", "DREX_BASE_URL": os.environ["DREX_BASE_URL"], "DREXPACTOR_KEEP": "0.008"}
     monkeypatch.setattr(hermes, "get_secret", lambda name, default=None: profile.get(name, default))
@@ -218,6 +218,12 @@ def test_every_setting_comes_from_the_active_hermes_profile(engine, monkeypatch)
     profile["DREXPACTOR_AT"] = "30000"
     e.update_model("model-x", 200_000)
     assert e.threshold_tokens == 30_000
+    profile["DREXPACTOR_AT"] = "40%"
+    e.update_model("model-x", 1_000_000)
+    assert e.threshold_tokens == 400_000 and "not valid" not in caplog.text
+    profile["DREXPACTOR_AT"] = "300k"
+    e.update_model("model-x", 1_000_000)
+    assert e.threshold_tokens == 180_000 and 'DREXPACTOR_AT="300k" is not valid' in caplog.text
 
     # Profiles multiplexed with no scope set: Hermes refuses, and no key is used rather than another profile's.
     def refuse(name: str, default: str | None = None) -> str:

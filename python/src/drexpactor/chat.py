@@ -1,9 +1,11 @@
-"""What the Python hosts share: their OpenAI chat-format messages, read for Drex, and the settings' defaults."""
+"""What the Python hosts share: their OpenAI chat-format messages, read for Drex, and the settings."""
 
 from __future__ import annotations
 
 import json
+import math
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -14,21 +16,63 @@ IMAGE_CHARS = 4_500  # an image counted as 1,500 tokens
 SEP = "\n\n"
 NOTHING = "The archive holds nothing more that answers these: what there is, is already in your context."
 
-
-# DREXPACTOR_KEEP: the share of the window the agent keeps after a compaction, the held-out runs' larger budget.
-KEEP = 0.35
-# DREXPACTOR_AT: context tokens at which Drexpactor compacts, as Drex reads about 260K tokens in one request. 0 leaves
-# it to the share of the window the agent compacts at.
-AT = 180_000
+KEEP = 0.35  # the held-out runs' larger budget
+AT = 180_000  # Drex reads about 260K tokens in one request; a session cut here is judged whole
 
 
-def setting(raw: str | None, fallback: float) -> float:
-    """A number setting as the host read it: `fallback` when it is unset, not a number or negative."""
+@dataclass
+class Limits:
+    """What `DREXPACTOR_AT` and `DREXPACTOR_KEEP` come to on one model."""
+
+    at: float  # the context tokens to compact at, 0 for never
+    by: str  # the setting that says so, as it is written
+    budget: float  # the tokens a compaction may keep
+    wrong: list[str]  # what to tell the user about settings that are not used as they wrote them
+
+
+def _number(raw: str) -> float:
     try:
-        n = float(raw or "")
+        return float(raw)
     except ValueError:
-        return fallback
-    return n if n >= 0 else fallback
+        return math.nan
+
+
+def limits(raw_at: str | None, raw_keep: str | None, window: float) -> Limits:
+    """The settings as the host read them, for a model with this window. A percentage is never less than the default:
+    on a small window the system prompt and tools alone could keep the context over it."""
+    at, by, keep_share, wrong = float(AT), f"DREXPACTOR_AT={AT}, the default", KEEP, []
+    if raw_at:
+        percent = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", raw_at)
+        n = float(percent[1]) / 100 if percent else _number(raw_at)
+        if n == 0 or (n <= 1 if percent else 1 <= n < math.inf):
+            at, by = n * window if percent else n, f"DREXPACTOR_AT={raw_at.strip()}"
+            if percent and 0 < at < AT:
+                at, by = float(AT), f"{by}, minimum {AT}"
+        else:
+            meant = f"{n * 100:g}%" if 0 < n < 1 else "40%"
+            wrong.append(
+                f'DREXPACTOR_AT="{raw_at}" is not valid, so the default {AT} is used. '
+                f"Use a token count like 300000 or a percentage like {meant}."
+            )
+    if raw_keep:
+        n = _number(raw_keep)
+        if 0 <= n <= 1:
+            keep_share = n
+        else:
+            wrong.append(
+                f'DREXPACTOR_KEEP="{raw_keep}" is not valid, so the default {KEEP} is used. '
+                f"Use a share from 0 to 1, like {KEEP}."
+            )
+    return Limits(at, by, keep_share * min(window, at or window), wrong)
+
+
+def _short(n: float) -> str:
+    return f"{round(n / 1000)}K" if n < 999_500 else f"{round(n / 1e6, 1):g}M"
+
+
+def reason(size: float, window: float, by: str) -> str:
+    """The line that says why a compaction ran."""
+    return f"Compacted at {_short(size)} tokens, {round(100 * size / window)}% of the {_short(window)} window ({by})"
 
 
 def _parts(content: Any) -> list[dict[str, Any]]:
