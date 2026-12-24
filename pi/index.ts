@@ -7,26 +7,18 @@ import { fromPi, contextText, files } from '../src/hosts/pi.ts';
 import { newest } from '../src/prune.ts';
 import { recall } from '../src/recall.ts';
 import { readSession } from '../src/session.ts';
+import { budget as budgetFor, compactAt, reason, wrongSettings } from '../src/settings.ts';
 import { Browser } from './browse.ts';
 import { isJudgement, judge, shape, type Judgement } from './judgement.ts';
 import { card, tokens, watch } from './view.ts';
-
-const number = (name: string, fallback: number): number => {
-  const n = Number(process.env[name]);
-  return process.env[name] !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
-};
-
-/** The share of the window the agent keeps after a compaction: the held-out runs' larger budget. */
-const KEEP = () => number('DREXPACTOR_KEEP', 0.35);
-/** Context tokens at which drexpactor compacts by itself. Drex reads about 260K tokens in one request, and pi
- * would let a 1M-token window fill; 0 leaves the moment to pi. */
-const AT = () => number('DREXPACTOR_AT', 180_000);
 
 interface Details {
   readFiles: string[];
   modifiedFiles: string[];
   drexpactor: { cut: Cut; stats: Record<string, number>; archive: string };
 }
+
+const windowOf = (ctx: ExtensionContext): number => ctx.model?.contextWindow ?? 200_000;
 
 const listed = (tag: string, paths: string[]): string => (paths.length ? `\n\n<${tag}>\n${paths.join('\n')}\n</${tag}>` : '');
 
@@ -35,17 +27,17 @@ const CARD = 'drexpactor';
 
 const note = (j: Judgement): string => {
   const cut = j.pieces.filter((p) => p.verdict === 'cut' || p.verdict === 'before').length;
-  return `drexpactor: kept ${tokens(j.tokens.after)} of ${tokens(j.tokens.before)} tokens of the earlier session, ${cut} of ${j.pieces.length} pieces cut, in ${j.seconds.toFixed(1)}s`;
+  return `drexpactor: kept ${tokens(j.tokens.after)} of ${tokens(j.tokens.before)} tokens of the earlier session, ${cut} of ${j.pieces.length} pieces cut, in ${j.seconds.toFixed(1)}s${j.why ? `. ${j.why}` : ''}`;
 };
 
 /** The compaction of a branch, keeping its entries from `kept` on as they are. Without `kept` the newest messages
- * that fit a quarter of the budget are kept, and always the whole last turn: its outputs are still unread. */
-async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | undefined, signal?: AbortSignal): Promise<{ summary: string; firstKeptEntryId: string | null; details: Details; judgement: Judgement; played?: Promise<void> } | undefined> {
+ * that fit a quarter of the budget are kept, and always the whole last turn: its outputs are still unread. `why` is
+ * the line that says what set it off. */
+async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | undefined, why: string | undefined, signal?: AbortSignal): Promise<{ summary: string; firstKeptEntryId: string | null; details: Details; judgement: Judgement; played?: Promise<void> } | undefined> {
   const drex = drexFromEnv('pi');
   if (!drex) return undefined;
   const { messages, at } = fromPi(entries);
-  const window = ctx.model?.contextWindow ?? 200_000;
-  const budget = KEEP() * (AT() ? Math.min(window, AT()) : window);
+  const budget = budgetFor(windowOf(ctx));
   let tailFrom: number;
   if (kept === undefined) {
     const lastTurn = messages.findLastIndex((m) => m.role === 'assistant');
@@ -72,7 +64,7 @@ async function cutBranch(ctx: ExtensionContext, entries: any[], kept: string | u
     const summary =
       preface(archive, 'call the recall tool with a plain question, and it returns the passages that answer it.') +
       `\n\n<session>\n${r.head}\n</session>` + listed('read-files', touched.readFiles) + listed('modified-files', touched.modifiedFiles);
-    const judgement = judge(session, tailFrom, r, before?.cut, archive);
+    const judgement: Judgement = { ...judge(session, tailFrom, r, before?.cut, archive), why };
     return {
       summary,
       firstKeptEntryId: tailFrom < messages.length ? entries[at[tailFrom]].id : null,
@@ -106,6 +98,10 @@ export default function (pi: ExtensionAPI) {
     return true;
   };
 
+  pi.on('session_start', async (_event, ctx) => {
+    if (process.env.DREX_API_KEY && ctx.hasUI) for (const wrong of wrongSettings()) ctx.ui.notify(`drexpactor: ${wrong}`, 'warning');
+  });
+
   // `/compact`, and pi's own threshold on models whose window is within Drex's reach. The card comes after the
   // compaction in the chat: once pi has saved the compaction, and once the live view has played it.
   let landing: { summary: string; judgement: Judgement; waits: number } | undefined;
@@ -118,7 +114,12 @@ export default function (pi: ExtensionAPI) {
     landing = undefined;
     if (noKey(ctx)) return;
     try {
-      const r = await cutBranch(ctx, event.branchEntries, event.preparation.firstKeptEntryId, event.signal);
+      const why = {
+        manual: 'Compacted by /compact',
+        threshold: reason(event.preparation.tokensBefore, windowOf(ctx), "pi's limit: compaction.reserveTokens"),
+        overflow: 'Compacted because the context overflowed',
+      }[event.reason];
+      const r = await cutBranch(ctx, event.branchEntries, event.preparation.firstKeptEntryId, why, event.signal);
       if (!r) return;
       tell(ctx, r.judgement);
       const pending = (landing = { summary: r.summary, judgement: r.judgement, waits: r.played ? 2 : 1 });
@@ -137,9 +138,10 @@ export default function (pi: ExtensionAPI) {
   let notBefore = 0; // after a failure, not again on every turn: pi's own threshold is still there
   pi.on('turn_end', async (event, ctx) => {
     const tokens = ctx.getContextUsage()?.tokens;
-    if (!AT() || !tokens || tokens < AT() || event.outcome !== 'completed' || event.entries.some((e) => e.type === 'compaction') || Date.now() < notBefore || noKey(ctx)) return;
+    const at = compactAt(windowOf(ctx));
+    if (!at.tokens || !tokens || tokens < at.tokens || event.outcome !== 'completed' || event.entries.some((e) => e.type === 'compaction') || Date.now() < notBefore || noKey(ctx)) return;
     try {
-      const r = await cutBranch(ctx, ctx.sessionManager.getBranch(), undefined);
+      const r = await cutBranch(ctx, ctx.sessionManager.getBranch(), undefined, reason(tokens, windowOf(ctx), at.by));
       if (!r) return;
       tell(ctx, r.judgement);
       const compaction = { type: 'compaction' as const, summary: r.summary, firstKeptEntryId: r.firstKeptEntryId, details: r.details };

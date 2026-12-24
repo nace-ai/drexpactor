@@ -28,9 +28,9 @@ from openhands.sdk.llm import LLM
 from openhands.sdk.tool import Action, Observation, ToolAnnotations, ToolDefinition, ToolExecutor, register_tool
 from pydantic import Field, PrivateAttr
 
-from .chat import NOTHING, RECALL, from_chat, restore, save, seen, text_of
+from .chat import NOTHING, RECALL, from_chat, reason, restore, save, seen, text_of
 from .compact import TAIL_SHARE, compact, preface, write_archive
-from .env import at, drex_from_env, home, keep_share
+from .env import drex_from_env, home, limits
 from .messages import tokens
 from .prune import newest
 from .recall import recall
@@ -63,7 +63,7 @@ def _system(rows: list[dict[str, Any]]) -> int:
 
 
 class DrexpactorCondenser(PipelinableCondenserBase):
-    """Compacts at `DREXPACTOR_AT` (180K tokens) or 70% of the agent's window, whichever is lower, and whenever the
+    """Compacts at `DREXPACTOR_AT` (180000 tokens) or 70% of the agent's window, whichever is lower, and whenever the
     agent asks for a condensation. What the cut replaced is kept in `DREXPACTOR_HOME/openhands/`, named as the archive
     the cut points to: the next compaction and `recall` read the whole session again."""
 
@@ -72,6 +72,7 @@ class DrexpactorCondenser(PipelinableCondenserBase):
     )
     _floor: float = PrivateAttr(default=0.0)  # the context's tokens just after the last cut
     _not_before: float = PrivateAttr(default=0.0)  # after a failure, not again on every step
+    _checked: bool = PrivateAttr(default=False)  # the settings, once
 
     def handles_condensation_requests(self) -> bool:
         return True
@@ -84,14 +85,20 @@ class DrexpactorCondenser(PipelinableCondenserBase):
         k = _system(rows)
         size = sum(len(text_of(r.get("content"))) / 3 for r in rows[:k]) + sum(map(tokens, from_chat(rows[k:])[0]))
         window = (agent_llm.effective_max_input_tokens if agent_llm else None) or 200_000
-        budget = keep_share() * (min(window, at()) if at() else window)
+        set_, most = limits(window), 0.7 * window
+        limit, by = (set_.at, set_.by) if 0 < set_.at <= most else (most, "the 70% limit in OpenHands")
+        if not self._checked:
+            self._checked = True
+            for wrong in set_.wrong:
+                logger.warning("drexpactor: %s", wrong)
         # After a cut the next waits until the context has grown by a quarter of the budget: a context still over the
         # limit because its system prompt and tools are large is not cut again on every step.
-        due = size >= min(at() or float("inf"), 0.7 * window) and size >= self._floor + TAIL_SHARE * budget
+        due = size >= limit and size >= self._floor + TAIL_SHARE * set_.budget
         if not (due or view.unhandled_condensation_request):
             return view
         try:
-            cut = self._cut(view, rows, k, budget, drex)
+            why = reason(size, window, by) if due else "Compacted because the agent asked for it"
+            cut = self._cut(view, rows, k, set_.budget, drex, why)
             if cut:
                 return cut
         except Exception as e:
@@ -106,7 +113,9 @@ class DrexpactorCondenser(PipelinableCondenserBase):
             raise NoCondensationAvailableException("drexpactor: Drex cannot compact now, and there is no fallback")
         return view
 
-    def _cut(self, view: View, rows: list[dict[str, Any]], k: int, budget: float, drex: Any) -> Condensation | None:
+    def _cut(
+        self, view: View, rows: list[dict[str, Any]], k: int, budget: float, drex: Any, why: str
+    ) -> Condensation | None:
         stem, whole, prior, i, n = restore(rows[k:], home() / AGENT)
         msgs, where = from_chat(whole)
         live = i + n if i >= 0 else 0  # the first message of `whole` still in the view after an earlier cut
@@ -132,11 +141,12 @@ class DrexpactorCondenser(PipelinableCondenserBase):
             sum(len(text_of(x.get("content"))) / 3 for x in rows[:k]) + len(text) / 3 + sum(map(tokens, msgs[start:]))
         )
         logger.info(
-            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f",
+            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f. %s",
             round(len(text) / 3000),
             r.stats["cut"],
             r.stats["seconds"],
             r.stats["drex_usd"],
+            why,
         )
         return Condensation(
             forgotten_event_ids={e.id for e in view.events[k:t]},

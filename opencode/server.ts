@@ -10,13 +10,8 @@ import { fromOpencode, type OpencodeSession } from '../src/hosts/opencode.ts';
 import { rendered, tokens } from '../src/messages.ts';
 import { newest } from '../src/prune.ts';
 import { recall } from '../src/recall.ts';
+import { budget as budgetFor, compactAt, reason, wrongSettings } from '../src/settings.ts';
 
-const number = (name: string, fallback: number): number => {
-  const n = Number(process.env[name]);
-  return process.env[name] !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
-};
-export const KEEP = () => number('DREXPACTOR_KEEP', 0.35);
-export const AT = () => number('DREXPACTOR_AT', 180_000);
 /** OpenCode compacts by itself once the last request comes near its window less the reply; the cut comes first. */
 const BEFORE_OPENCODE = 0.7;
 const MARK = 'drexpactor';
@@ -48,6 +43,7 @@ export function server(input: any, tool: any) {
   const seen = new Map<string, OpencodeSession & { ids: string[] }>();
   const windows = new Map<string, number>();
   const notBefore = new Map<string, number>();
+  let checked = false; // the settings, once the terminal is there to say what is wrong with them
   const toast = (message: string, variant: 'info' | 'warning') =>
     Promise.resolve(input.client?.tui?.showToast?.({ body: { title: 'drexpactor', message, variant } })).catch(() => {});
   const load = (session: string): Cutting | undefined => {
@@ -59,14 +55,16 @@ export function server(input: any, tool: any) {
   async function cutIfDue(session: string, msgs: Msg[], s: OpencodeSession): Promise<Cutting | undefined> {
     const c = load(session);
     const window = windows.get(session) ?? 200_000;
-    const limit = Math.min(AT() || Infinity, BEFORE_OPENCODE * window);
+    const at = compactAt(window);
+    const most = BEFORE_OPENCODE * window;
+    const limit = at.tokens && at.tokens <= most ? at : { tokens: most, by: 'the 70% limit in OpenCode 1' };
     const last = msgs.findLast((m) => m.info.role === 'assistant' && reported(m.info.tokens) > 0);
     const lastAt = last ? msgs.indexOf(last) : -1;
     // The last reply's own count, which is of what was sent, plus what came after it, by estimate.
     const size = reported(last?.info.tokens) + s.messages.reduce((n, m, i) => n + (s.at[i] > lastAt ? tokens(m) : 0), 0);
-    const budget = KEEP() * Math.min(window, AT() || window);
+    const budget = budgetFor(window);
     const grown = c ? s.messages.slice(c.n).reduce((n, m) => n + tokens(m), 0) : Infinity;
-    if (size < limit || grown < TAIL_SHARE * budget || Date.now() < (notBefore.get(session) ?? 0)) return c;
+    if (size < limit.tokens || grown < TAIL_SHARE * budget || Date.now() < (notBefore.get(session) ?? 0)) return c;
     const drex = drexFromEnv('opencode');
     if (!drex) return c;
     // The newest messages that fit a quarter of the budget stay, and always the whole last reply: its outputs are unread.
@@ -82,7 +80,7 @@ export function server(input: any, tool: any) {
       const next: Cutting = { upTo: msgs[s.at[tailFrom]].info.id, text, cut: r.cut, n: s.messages.length };
       cuts.set(session, next);
       keep(statePath(session), JSON.stringify(next));
-      void toast(`kept ${Math.round(text.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s`, 'info');
+      void toast(`kept ${Math.round(text.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s. ${reason(size, window, limit.by)}`, 'info');
       return next;
     } catch (error) {
       notBefore.set(session, Date.now() + 5 * 60_000); // not again on every call: OpenCode's own compaction is still there
@@ -101,6 +99,8 @@ export function server(input: any, tool: any) {
       const msgs = output.messages;
       const session = msgs.find((m) => m.info?.sessionID)?.info.sessionID;
       if (!session || !process.env.DREX_API_KEY) return;
+      if (!checked) for (const wrong of wrongSettings()) void toast(wrong, 'warning');
+      checked = true;
       const s = fromOpencode(msgs);
       seen.set(session, { ...s, ids: msgs.map((m) => m.info.id) });
       const c = await cutIfDue(session, msgs, s);

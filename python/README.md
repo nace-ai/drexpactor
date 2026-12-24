@@ -25,7 +25,7 @@ core it runs, without the other agents' adapters or this installer: the same fil
 [hermes/](https://github.com/nace-ai/drexpactor/tree/main/hermes) folder, whose README says what is sent to Drex and
 what is kept on disk.
 
-In Hermes, Drexpactor compacts once the prompt reaches 180K tokens or Hermes's share of the window, whichever comes
+In Hermes, Drexpactor compacts once the prompt reaches `DREXPACTOR_AT` (180000 tokens) or Hermes's share of the window, whichever comes
 first. The cut takes the place of the earlier turns, and the agent gets a `recall` tool. Without a key, or while
 Drex cannot be reached, Hermes's own compressor runs. Every setting (`DREX_API_KEY`, `DREX_BASE_URL`,
 `DREXPACTOR_AT`, `DREXPACTOR_KEEP`) is read from the active Hermes profile, and each profile keeps its own archives,
@@ -43,7 +43,7 @@ mini --agent-class drexpactor.mini.DrexpactorAgent
 
 For batch runs, set `agent.agent_class: drexpactor.mini.DrexpactorDefaultAgent` in the config.
 
-Once the context reaches 180K tokens or 70% of the model's window, the model is sent the cut in place of the
+Once the context reaches `DREXPACTOR_AT` (180000 tokens) or 70% of the model's window, whichever comes first, the model is sent the cut in place of the
 earlier turns; the trajectory keeps every message, and its `info.drexpactor` counts compactions, recalls and Drex's
 cost. The agent gets back what was cut with the command `recall "<question>"`, answered before it reaches the shell.
 Models on the Responses API are sent the whole session.
@@ -60,10 +60,16 @@ from openhands.sdk import Agent, Tool
 agent = Agent(llm=llm, tools=[*tools, Tool(name="recall")], condenser=DrexpactorCondenser())
 ```
 
-Drexpactor compacts once the context reaches 180K tokens or 70% of the agent's window, and whenever the agent asks
+Drexpactor compacts once the context reaches `DREXPACTOR_AT` (180000 tokens) or 70% of the agent's window, whichever comes first,
+and whenever the agent asks
 for a condensation. The cut takes the place of the earlier events, and what it replaced stays in the conversation's
 event log. Without a key, or while Drex cannot be reached, the condenser given as
 `DrexpactorCondenser(fallback=...)` runs, for example the SDK's `LLMSummarizingCondenser`.
+
+## Settings
+
+`DREXPACTOR_AT` takes a token count like `300000` or a percentage of the model's window like `40%`. Every setting is
+explained in the [main README](https://github.com/nace-ai/drexpactor#settings).
 
 ## As a library
 

@@ -19,9 +19,9 @@ from typing import Any
 from minisweagent.agents.default import DefaultAgent
 from minisweagent.agents.interactive import InteractiveAgent
 
-from .chat import NOTHING, carry, from_chat, seen, text_of
+from .chat import NOTHING, carry, from_chat, reason, seen, text_of
 from .compact import TAIL_SHARE, compact, preface, write_archive
-from .env import at, drex_from_env, home, keep_share
+from .env import drex_from_env, home, limits
 from .messages import Message, tokens
 from .prune import newest
 from .recall import recall
@@ -80,9 +80,9 @@ class Drexpactor:
         self._rows: list[dict[str, Any]] = []
         self._sent: list[dict[str, Any]] = []
         self._not_before = 0.0  # after a failure, not again on every step
-
-    def _budget(self) -> float:
-        return keep_share() * (min(self.window, at()) if at() else self.window)
+        if drex_from_env(AGENT):
+            for wrong in limits(self.window).wrong:
+                logger.warning("drexpactor: %s", wrong)
 
     def view(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """What the model is sent for the agent's `rows`."""
@@ -98,30 +98,36 @@ class Drexpactor:
             k += 1
         msgs, where = from_chat(rows[k:])
         drex = drex_from_env(AGENT)
-        if drex and self._due(rows[:k], msgs):
+        why = self._due(rows[:k], msgs) if drex else None
+        if why:
             try:
-                self._compact(rows, k, msgs, where, drex)
+                self._compact(rows, k, msgs, where, drex, why)
             except Exception as e:
                 self._not_before = time.monotonic() + 300
                 logger.warning("drexpactor: %s; the whole session is sent, and Drex is asked again in 5 minutes", e)
         self._sent = self._apply(rows, k)
         return self._sent
 
-    def _due(self, system: list[dict[str, Any]], msgs: list[Message]) -> bool:
+    def _due(self, system: list[dict[str, Any]], msgs: list[Message]) -> str | None:
+        """Why the session is to be cut now, None when it is not."""
         c = self._cut
         size = sum(len(text_of(r.get("content"))) / 3 for r in system)
         if c:
             size += len(c.text) / 3 + sum(map(tokens, msgs[c.tail_from :]))
         else:
             size += sum(map(tokens, msgs))
-        limit = min(at() or float("inf"), 0.7 * self.window)
+        set_, most = limits(self.window), 0.7 * self.window
+        limit, by = (set_.at, set_.by) if 0 < set_.at <= most else (most, "the 70% limit in mini-swe-agent")
         # After a cut the next waits until the session has grown by a quarter of the budget: a context still over
         # the limit because its system prompt is large is not cut again on every step.
         grown = sum(tokens(m) for m in msgs[c.n :]) if c else float("inf")
-        return size >= limit and grown >= TAIL_SHARE * self._budget() and time.monotonic() >= self._not_before
+        due = size >= limit and grown >= TAIL_SHARE * set_.budget and time.monotonic() >= self._not_before
+        return reason(size, self.window, by) if due else None
 
-    def _compact(self, rows: list[dict[str, Any]], k: int, msgs: list[Message], where: list[int], drex: Any) -> None:
-        budget = self._budget()
+    def _compact(
+        self, rows: list[dict[str, Any]], k: int, msgs: list[Message], where: list[int], drex: Any, why: str
+    ) -> None:
+        budget = limits(self.window).budget
         # The newest messages that fit a quarter of the budget stay, and always the whole last turn: its outputs are
         # still unread.
         last = max((i for i, m in enumerate(msgs) if m.role == "assistant"), default=len(msgs))
@@ -136,11 +142,12 @@ class Drexpactor:
         self.stats["compactions"] += 1
         self.stats["drex_usd"] += r.stats["drex_usd"]
         logger.info(
-            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f",
+            "drexpactor: kept %dK tokens of the earlier session, %d pieces cut, in %.1fs for $%.4f. %s",
             round(len(text) / 3000),
             r.stats["cut"],
             r.stats["seconds"],
             r.stats["drex_usd"],
+            why,
         )
 
     def _apply(self, rows: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:

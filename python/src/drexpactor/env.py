@@ -6,7 +6,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .chat import AT, KEEP, setting
+from . import chat
+from .chat import Limits
 from .drex import Drex
 
 
@@ -15,12 +16,8 @@ def home() -> Path:
     return Path(os.environ.get("DREXPACTOR_HOME") or Path.home() / ".drexpactor")
 
 
-def keep_share() -> float:
-    return setting(os.environ.get("DREXPACTOR_KEEP"), KEEP)
-
-
-def at() -> float:
-    return setting(os.environ.get("DREXPACTOR_AT"), AT)
+def limits(window: float) -> Limits:
+    return chat.limits(os.environ.get("DREXPACTOR_AT"), os.environ.get("DREXPACTOR_KEEP"), window)
 
 
 def drex_from_env(agent: str) -> Drex | None:

@@ -9,7 +9,8 @@ import { fromOpencode2 } from '../src/hosts/opencode.ts';
 import { rendered, type Message } from '../src/messages.ts';
 import { newest } from '../src/prune.ts';
 import { recall } from '../src/recall.ts';
-import { AT, KEEP, RECALL } from './server.ts';
+import { budget as budgetFor, wrongSettings } from '../src/settings.ts';
+import { RECALL } from './server.ts';
 
 /** A compaction this wrote: its text, the uncut session it stands for and what it cut, for the next one. */
 interface Saved {
@@ -25,6 +26,7 @@ const CHECKPOINT = '<conversation-checkpoint>';
 const say = (line: string) => console.error(`drexpactor: ${line}`);
 
 export async function setup(ctx: any) {
+  if (process.env.DREX_API_KEY) wrongSettings().forEach(say);
   const sent = new Map<string, Msg[]>(); // what each session's model was last sent
   const notBefore = new Map<string, number>();
   const windows = new Map<string, number>();
@@ -66,8 +68,7 @@ export async function setup(ctx: any) {
     if (!drex || Date.now() < (notBefore.get(e.sessionID) ?? 0)) return;
     const msgs: Msg[] = e.messages;
     const u = uncut(e.sessionID, msgs);
-    const window = await contextWindow(e.model);
-    const budget = KEEP() * Math.min(window, AT() || window);
+    const budget = budgetFor(await contextWindow(e.model));
     // OpenCode keeps the newest messages that fit a quarter of the budget, as text, from one it has an id for. When
     // none fit, as after a turn that read many files at once, or none came since the last cut, it keeps none, and the
     // cut holds the whole session: OpenCode would summarize that turn too.
@@ -84,7 +85,7 @@ export async function setup(ctx: any) {
         preface(archive, 'call the recall tool with a plain question, and it returns the passages that answer it.') + `\n\n<session>\n${r.head}\n</session>`;
       e.result = { summary: text, metadata: { keepID: tailFrom < u.messages.length ? msgs[u.at[tailFrom]].id : undefined } };
       keep(statePath(e.sessionID), JSON.stringify([{ text, messages: u.messages, cut: r.cut }, ...load(e.sessionID)].slice(0, 2)));
-      say(`kept ${Math.round(text.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s`);
+      say(`kept ${Math.round(text.length / 3000)}K tokens of the earlier session, ${r.stats.cut} pieces cut, in ${r.stats.seconds.toFixed(1)}s. OpenCode started it: its compaction settings, or /compact`);
     } catch (error) {
       notBefore.set(e.sessionID, Date.now() + 5 * 60_000); // OpenCode writes its own summary meanwhile
       say(`${error instanceof Error ? error.message : String(error)}; OpenCode writes its own summary instead`);

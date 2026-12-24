@@ -97,6 +97,18 @@ test('past DREXPACTOR_AT the cut is made between turns, keeping the last turn wh
   assert.equal(draft.type, 'compaction');
   assert.equal(draft.firstKeptEntryId, 'e7');
   assert.doesNotMatch(draft.summary, /FRESH line/);
+  assert.equal(r.entries[1].data.why, 'Compacted at 3K tokens, 63% of the 4K window (DREXPACTOR_AT=2000)');
+});
+
+test('a setting that cannot be used is warned about when the session starts', async () => {
+  const notes: string[] = [];
+  const ctx = { ...context(1000), hasUI: true, ui: { notify: (text: string) => notes.push(text) } };
+  await handlers.session_start({}, ctx);
+  assert.deepEqual(notes, []);
+  process.env.DREXPACTOR_AT = '300k';
+  await handlers.session_start({}, ctx);
+  delete process.env.DREXPACTOR_AT;
+  assert.match(notes[0], /^drexpactor: DREXPACTOR_AT="300k" is not valid, so the default 180000 is used/);
 });
 
 test('a compaction that would cut nothing is not made', async () => {

@@ -113,6 +113,7 @@ test('the reveal sweeps from the unread session to the finished picture, countin
 test('the card is the finished picture; expanded, it names the largest pieces kept and cut', () => {
   const collapsed = card(j, false, 100, plain, 'ctrl+o to list the largest pieces');
   assert.equal(collapsed.length, 5);
+  assert.equal(card({ ...j, why: 'Compacted by /compact' }, false, 100, plain, 'x')[1], ' Compacted by /compact');
   assert.match(collapsed.at(-1)!, /ctrl\+o to list the largest pieces/);
   const expanded = stripTerminalSequences(card(j, true, 100, plain, 'unused').join('\n'));
   assert.match(expanded, /Kept, largest first\n +needs +tokens +piece\n +90% +663 +bash npm test x+… · failed .* L\d+–\d+\n.*input of bash/);
